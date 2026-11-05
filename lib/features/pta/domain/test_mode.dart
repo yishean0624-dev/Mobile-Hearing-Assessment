@@ -1,0 +1,1 @@
+enum TestMode { standard, fsTest }
