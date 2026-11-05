@@ -1,6 +1,8 @@
 # Planned validation and calibration
 
-Last updated: 2026-11-05. Source version: 1.0.0+1. Status: unpublished draft.
+Last updated: 2026-11-05. Source version: 1.0.0+1. Notion status: published and read back.
+
+[Open published Notion page](https://app.notion.com/p/40ff7c8ed9cf814296b9fb557081a91e?pvs=204). Source application commit: `e63a88f`.
 The following are future steps, not completed measurements.
 
 1. Agree the research protocol, units, safety limits and success criteria with

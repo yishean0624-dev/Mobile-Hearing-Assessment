@@ -1,5 +1,16 @@
 # Changelog
 
+## Notion documentation deployment — 2026-11-05
+
+- Published the project portal, seven manual sections, eleven beginner subpages,
+  and an interactive visual guide in the user-selected Notion workspace.
+- Added manual navigation, PTA/FS workflow and code-responsibility visual maps,
+  with a text alternative and desktop/mobile/keyboard checks.
+- Read back all 20 pages and recorded live links, source application commit,
+  workspace, publication status and maintenance steps in docs/notion.
+- Updated the README to link the published manual. Application code, algorithms,
+  dependencies and database schema are unchanged by this documentation deployment.
+
 ## Unreleased — 2026-11-05
 
 - Audited the existing 1.0.0+1 prototype, scientific discrepancies, and runtime risks.

@@ -1,6 +1,8 @@
 # Common problems
 
-Last updated: 2026-11-05. Source version: 1.0.0+1. Status: unpublished draft.
+Last updated: 2026-11-05. Source version: 1.0.0+1. Notion status: published and read back.
+
+[Open published Notion page](https://app.notion.com/p/40ff7c8ed9cf81da86e2efed8dabab89?pvs=204). Source application commit: `e63a88f`.
 
 **The terminal cannot find Flutter.** Check SDK installation and PATH, then reopen
 the terminal. `flutter --version` should print versions.
@@ -31,8 +33,6 @@ Read the research limitations before interpreting any labels.
 tests execute selected examples. The audit has 24 inherited findings. See the
 [validation record](../../validation.md), which also lists unexecuted checks.
 
-**Where are the Notion pages?** These are unpublished Markdown drafts. The correct
-project account/workspace must be verified before publishing. Follow the
-[publishing checklist](../README.md).
+**Where are the Notion pages?** The manual is published in Wong Yong Jun’s Notion, the workspace selected for this project. See the [publication register](../README.md) for the live home and section links.
 
 Back to [FAQ](../07-troubleshooting-and-faq.md).

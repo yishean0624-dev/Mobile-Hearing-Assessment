@@ -1,6 +1,8 @@
 # Project Home
 
-Last updated: 2026-11-05. Source version: 1.0.0+1. Status: unpublished draft.
+Last updated: 2026-11-05. Source version: 1.0.0+1. Notion status: published and read back.
+
+[Open published Notion page](https://app.notion.com/p/40ff7c8ed9cf8113a30ec674619db3dc?pvs=204). Source application commit: `e63a88f`.
 
 This is the learning and maintenance home for Mobile Hearing Assessment, a
 Flutter Android Final Year Project. Flutter is the tool used to build the app;

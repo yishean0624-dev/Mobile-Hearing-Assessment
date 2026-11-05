@@ -1,68 +1,82 @@
-# Notion manual drafts and publication register
+# Notion manual and publication register
 
-Last updated: 2026-11-05. Source version: app 1.0.0+1, modular foundation.
-**All pages below are local drafts. Published pages: none.**
+Last updated: 2026-11-05. Application version: **1.0.0+1**.
+Source application commit: `e63a88f5d73dcfab90f15a324281ee5f8cc088b8`.
 
-The account/workspace identity lookup returned an app connection error:
-`This app tool requires a non-empty string link_id argument`.
-The intended project workspace therefore could not be verified. No page was
-created, updated, or synchronized in any workspace. These drafts implement the
-requested local fallback. The technical Markdown in the parent docs directory
-remains authoritative.
+**Published: 20 pages** in **Wong Yong Jun’s Notion**, the workspace explicitly
+selected by the user before publishing. All 20 pages passed read-back checks.
+The earlier connection error was resolved by selecting the account connection.
+No pages were written to the commerce workspace.
 
-## Proposed page tree
+## Open the manual
 
-1. [Project Home](01-project-home.md)
-   - [Project status and glossary](project-home/status-and-glossary.md)
-2. [Start Here — For Beginners](02-start-here.md)
-   - [Install tools](start-here/install-tools.md)
-   - [Open the project and run on Android](start-here/first-run.md)
-3. [Application User Manual](03-user-manual.md)
-   - [Dashboard, profile, language and history](user-manual/everyday-navigation.md)
-   - [Standard and FS assessment walkthrough](user-manual/assessment-walkthrough.md)
-4. [Developer Handbook](04-developer-handbook.md)
-   - [Understand the source code](developer/source-code-tour.md)
-   - [Make and check a change](developer/change-checklist.md)
-5. [Research and Validation](05-research-and-validation.md)
-   - [Current algorithms and research limits](research/current-methods.md)
-   - [Planned validation and calibration](research/validation-checklist.md)
-6. [Development Progress](06-development-progress.md)
-   - [Milestones and verification log](progress/milestones.md)
-7. [Troubleshooting and FAQ](07-troubleshooting-and-faq.md)
-   - [Common problems](troubleshooting/common-problems.md)
+- [Mobile Hearing Assessment — project portal](https://app.notion.com/p/40ff7c8ed9cf81b9a6fff8afd2a2a77c)
+- [Visual Project Guide](https://app.notion.com/p/40ff7c8ed9cf8153a5e6e009ae468f50)
 
-## Publishing checklist (not executed)
+The portal contains seven sections with eleven beginner subpages, plus a visual
+guide. The guide has three interactive views: manual navigation, assessment flow,
+and source-code responsibilities. It is embedded on both the portal and its own
+page. A native-text alternative remains available outside the embed.
 
-1. Reconnect Notion through the app connection settings. Read the authenticated
-   account and workspace identity. Confirm it is the dedicated Flutter project
-   workspace; a successful connection alone does not identify the right destination.
-2. Verify the authorized parent page and edit permission. If identity/destination
-   cannot be established, keep these files local and ask for the exact project
-   workspace/parent before writing. Do not select another personal workspace.
-3. Check all drafts against the final GitHub source commit. Record
-   `git rev-parse HEAD`, source version, and date in each published section.
-4. Review for private records, identifiable screenshots, consent forms and secrets.
-   This manual uses synthetic examples only. No screenshots were supplied or captured.
-5. Create/update the seven sections and their child pages, preserving unrelated
-   content. Convert local draft links to published page links and technical links
-   to the corresponding GitHub document at the source commit.
-6. Read back every published page. Check content, child-page navigation, technical
-   references, access and version/date. Publication is successful only after that.
-7. Fill the register below with actual page URLs, source commit, publish date and
-   verification result. Keep failed/unsynchronized sections marked incomplete.
+These are saved workspace pages. Public web sharing was not enabled. No research
+participant records, consent forms or private research data were published.
 
-| Section | Current state | Published URL / source commit |
+## Published page register
+
+The portal above is the twentieth page; the nineteen pages below are its sections,
+their children and the visual guide. Source files here remain editable local
+copies. GitHub technical Markdown in the parent directory is authoritative.
+
+| Local source / page | Notion destination | Read-back |
 | --- | --- | --- |
-| Project Home | Local draft | None |
-| Start Here | Local draft | None |
-| Application User Manual | Local draft | None |
-| Developer Handbook | Local draft | None |
-| Research and Validation | Local draft | None |
-| Development Progress | Local draft | None |
-| Troubleshooting and FAQ | Local draft | None |
+| [Project Home](01-project-home.md) | [Open page](https://app.notion.com/p/40ff7c8ed9cf8113a30ec674619db3dc?pvs=204) | Verified |
+| [Start Here — For Beginners](02-start-here.md) | [Open page](https://app.notion.com/p/40ff7c8ed9cf8106bfcccb9f3e8be387?pvs=204) | Verified |
+| [Application User Manual](03-user-manual.md) | [Open page](https://app.notion.com/p/40ff7c8ed9cf81a1bc66d5c7166ad4af?pvs=204) | Verified |
+| [Developer Handbook](04-developer-handbook.md) | [Open page](https://app.notion.com/p/40ff7c8ed9cf81389d39d251b94ee926?pvs=204) | Verified |
+| [Research and Validation](05-research-and-validation.md) | [Open page](https://app.notion.com/p/40ff7c8ed9cf8156869bd023cd96eda1?pvs=204) | Verified |
+| [Development Progress](06-development-progress.md) | [Open page](https://app.notion.com/p/40ff7c8ed9cf81469661e47f3fcd49e3?pvs=204) | Verified |
+| [Troubleshooting and FAQ](07-troubleshooting-and-faq.md) | [Open page](https://app.notion.com/p/40ff7c8ed9cf8170b7fbe368d064b3da?pvs=204) | Verified |
+| [Visual Project Guide](visual-project-guide.md) | [Open page](https://app.notion.com/p/40ff7c8ed9cf8153a5e6e009ae468f50?pvs=204) | Verified |
+| [Project Status and Glossary](project-home/status-and-glossary.md) | [Open page](https://app.notion.com/p/40ff7c8ed9cf815c9385d51baf59fdc6?pvs=204) | Verified |
+| [Install the Development Tools](start-here/install-tools.md) | [Open page](https://app.notion.com/p/40ff7c8ed9cf8102a775f3481a47a2c8?pvs=204) | Verified |
+| [Open the Project and Run on Android](start-here/first-run.md) | [Open page](https://app.notion.com/p/40ff7c8ed9cf819992cdffc7d63e3fc4?pvs=204) | Verified |
+| [Dashboard, Profile, Language and History](user-manual/everyday-navigation.md) | [Open page](https://app.notion.com/p/40ff7c8ed9cf8152a7cdf2b9eeed8b89?pvs=204) | Verified |
+| [Standard and FS Assessment Walkthrough](user-manual/assessment-walkthrough.md) | [Open page](https://app.notion.com/p/40ff7c8ed9cf818288eed9dc50ffda7a?pvs=204) | Verified |
+| [Understand the Source Code](developer/source-code-tour.md) | [Open page](https://app.notion.com/p/40ff7c8ed9cf81bbad0ad8a86f2d1682?pvs=204) | Verified |
+| [Make and Check a Change](developer/change-checklist.md) | [Open page](https://app.notion.com/p/40ff7c8ed9cf81b686d4c0218a87f88b?pvs=204) | Verified |
+| [Current Algorithms and Research Limits](research/current-methods.md) | [Open page](https://app.notion.com/p/40ff7c8ed9cf81a9b5bbe06aa445cdb2?pvs=204) | Verified |
+| [Planned Validation and Calibration](research/validation-checklist.md) | [Open page](https://app.notion.com/p/40ff7c8ed9cf814296b9fb557081a91e?pvs=204) | Verified |
+| [Milestones and Verification Log](progress/milestones.md) | [Open page](https://app.notion.com/p/40ff7c8ed9cf812586fed710087f7ebb?pvs=204) | Verified |
+| [Common Problems](troubleshooting/common-problems.md) | [Open page](https://app.notion.com/p/40ff7c8ed9cf81da86e2efed8dabab89?pvs=204) | Verified |
 
-Before publication the local technical links below work in the repository. The
-publisher should replace them with commit-specific GitHub links. The requested
-repository's [technical docs](https://github.com/YongJun1020/Mobile-Hearing-Assessment/tree/main/docs)
-are the intended online destination after a successful push, not evidence of a
-successful Notion synchronization.
+## Visual source and verification
+
+- [Editable visual guide](assets/project-guide.html)
+- [Guide description and text alternative](visual-project-guide.md)
+- [Machine-readable deployment map](deployment.json)
+
+All 20 page read-backs contained source-version references and no pending content,
+stale draft labels, or relative Markdown links. Portal/section ancestry was checked
+and uploaded HTML embeds were present in the portal and guide read-backs.
+The guide passed browser checks for all three views at 1100, 390 and 320 pixels,
+with no horizontal overflow or JavaScript exceptions. Tab keyboard navigation
+passed. Desktop/mobile screenshots and a light-theme render were inspected.
+This verifies the local guide and saved Notion content, not an authenticated
+browser screenshot of Notion’s own renderer. It does not establish acoustic or
+clinical validity of the Flutter application.
+
+## Maintenance and republishing
+
+1. Update the authoritative technical documents and relevant beginner source files.
+2. Recheck the intended account/workspace and fetch the existing destination pages
+   from this register. Preserve their child pages and unrelated content.
+3. Publish targeted updates, converting local links to native Notion page references
+   and technical links to the appropriate GitHub source commit.
+4. For the visual guide, update the editable HTML, check desktop/mobile behavior,
+   upload it to the same integration, and update the existing embed references.
+5. Read back the changed pages. Update this register and deployment map with actual
+   source versions, dates and verification. Do not claim unsaved changes are synced.
+
+The published baseline describes source commit e63a88f. Later documentation commits
+record the deployment without changing the application code. No app screenshots
+were available; the visual diagrams are conceptual guides, not fabricated app UI.

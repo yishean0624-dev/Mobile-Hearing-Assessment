@@ -1,6 +1,8 @@
 # Project status and glossary
 
-Last updated: 2026-11-05. Source version: 1.0.0+1. Status: unpublished draft.
+Last updated: 2026-11-05. Source version: 1.0.0+1. Notion status: published and read back.
+
+[Open published Notion page](https://app.notion.com/p/40ff7c8ed9cf815c9385d51baf59fdc6?pvs=204). Source application commit: `e63a88f`.
 
 | Term | Plain-language meaning |
 | --- | --- |

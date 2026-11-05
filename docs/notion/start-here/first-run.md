@@ -1,6 +1,8 @@
 # Open the project and run it on Android
 
-Last updated: 2026-11-05. Source version: 1.0.0+1. Status: unpublished draft.
+Last updated: 2026-11-05. Source version: 1.0.0+1. Notion status: published and read back.
+
+[Open published Notion page](https://app.notion.com/p/40ff7c8ed9cf819992cdffc7d63e3fc4?pvs=204). Source application commit: `e63a88f`.
 
 1. Open VS Code or Android Studio. Choose Open Folder/Open and select the existing
    project folder containing `pubspec.yaml`. On the audited computer this was

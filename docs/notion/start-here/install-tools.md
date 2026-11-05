@@ -1,6 +1,8 @@
 # Install the development tools
 
-Last updated: 2026-11-05. Source version: 1.0.0+1. Status: unpublished draft.
+Last updated: 2026-11-05. Source version: 1.0.0+1. Notion status: published and read back.
+
+[Open published Notion page](https://app.notion.com/p/40ff7c8ed9cf8102a775f3481a47a2c8?pvs=204). Source application commit: `e63a88f`.
 
 1. Install Git, which records source-code changes. Follow its installer prompts.
 2. Install Flutter SDK using [Flutter's instructions](https://docs.flutter.dev/install).

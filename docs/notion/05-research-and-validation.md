@@ -1,6 +1,8 @@
 # Research and Validation
 
-Last updated: 2026-11-05. Source version: 1.0.0+1. Status: unpublished draft.
+Last updated: 2026-11-05. Source version: 1.0.0+1. Notion status: published and read back.
+
+[Open published Notion page](https://app.notion.com/p/40ff7c8ed9cf8156869bd023cd96eda1?pvs=204). Source application commit: `e63a88f`.
 
 Read [current methods](research/current-methods.md), then the
 [validation checklist](research/validation-checklist.md). These distinguish what

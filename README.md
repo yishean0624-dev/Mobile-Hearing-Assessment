@@ -43,8 +43,9 @@ returns to demo login and retains this device's profile/history.
 - [Audio and calibration](docs/audio-calibration.md) · [data dictionary](docs/data-dictionary.md)
 - [Validation](docs/validation.md) · [troubleshooting](docs/troubleshooting.md)
 - [Development guide](docs/development-guide.md) · [changelog](CHANGELOG.md)
-- [Beginner Notion drafts and publishing checklist](docs/notion/README.md)
+- [Published Notion manual and visual guide](docs/notion/README.md)
 
-GitHub Markdown is the authoritative technical reference. Notion drafts have not
-been published or synchronized. Use synthetic data for development; never commit
-participant records, consent forms, databases, or credentials.
+GitHub Markdown is the authoritative technical reference. The beginner manual is
+[published in Notion](https://app.notion.com/p/40ff7c8ed9cf81b9a6fff8afd2a2a77c),
+with seven sections and an interactive visual guide. Use synthetic data for
+development; never commit participant records, consent forms, databases, or credentials.

@@ -1,6 +1,8 @@
 # Make and check a change
 
-Last updated: 2026-11-05. Source version: 1.0.0+1. Status: unpublished draft.
+Last updated: 2026-11-05. Source version: 1.0.0+1. Notion status: published and read back.
+
+[Open published Notion page](https://app.notion.com/p/40ff7c8ed9cf81b686d4c0218a87f88b?pvs=204). Source application commit: `e63a88f`.
 
 1. In the project terminal run `git status`. Read which files already changed;
    do not delete somebody else's work. Run `git branch --show-current` to see the branch.

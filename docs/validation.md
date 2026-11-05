@@ -4,6 +4,24 @@ Date: 2026-11-05 (Asia/Kuala_Lumpur). App: 1.0.0+1. Flutter 3.47.9 stable,
 Dart 3.13.7, Windows development host. This is software verification, not clinical
 validation. See [audit](project-audit.md) for baseline findings.
 
+## Notion deployment verification — 2026-11-05
+
+Documentation-only deployment: no application code, algorithms, dependencies or
+platform configuration changed. Published and read back 20 pages in the selected
+Notion workspace. Page ancestry, source commit references, links, absence of
+pending/draft content and both visual embeds were checked. The publication map
+and maintenance procedure are in the [Notion register](notion/README.md).
+
+The uploaded guide has manual navigation, assessment-flow and code-map views.
+Local browser checks passed all views at 1100, 390 and 320 pixels, keyboard tab
+navigation and JavaScript exceptions (zero). Desktop/mobile screenshots and light
+theme were inspected. Notion’s authenticated renderer was not screen-captured.
+
+After documentation updates: 141 local Markdown links passed, `flutter test`
+passed all 10 tests, and `flutter analyze` returned the same 24 inherited findings
+(exit 1). Application source preservation checks still passed. The Android APK
+was not rebuilt for this documentation-only change; the earlier build is below.
+
 ## Executed checks
 
 | Check | Baseline | After extraction |

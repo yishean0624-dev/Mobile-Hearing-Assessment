@@ -1,6 +1,8 @@
 # Milestones and verification log
 
-Last updated: 2026-11-05. Source version: 1.0.0+1. Status: unpublished draft.
+Last updated: 2026-11-05. Source version: 1.0.0+1. Notion status: published and read back.
+
+[Open published Notion page](https://app.notion.com/p/40ff7c8ed9cf812586fed710087f7ebb?pvs=204). Source application commit: `e63a88f`.
 
 | Work | Status / evidence |
 | --- | --- |
@@ -10,8 +12,8 @@ Last updated: 2026-11-05. Source version: 1.0.0+1. Status: unpublished draft.
 | Android debug build | Passed; physical phone run unavailable |
 | Static analysis | Same 24 inherited findings; not a clean pass |
 | Automated regression checks | See current validation record for final run |
-| Technical documentation | Local authoritative Markdown prepared |
-| Notion manual | Local drafts only; workspace identity lookup failed |
+| Technical documentation | Authoritative Markdown available on GitHub |
+| Notion manual | Published in the selected workspace; see the publication register |
 | Audio/microphone readiness | Unresolved |
 | DIN/combined workflow | Planned, not implemented |
 | Calibration/clinical study | No completed measurements/evidence supplied |

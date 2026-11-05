@@ -1,6 +1,8 @@
 # Standard and FS assessment walkthrough
 
-Last updated: 2026-11-05. Source version: 1.0.0+1. Status: unpublished draft.
+Last updated: 2026-11-05. Source version: 1.0.0+1. Notion status: published and read back.
+
+[Open published Notion page](https://app.notion.com/p/40ff7c8ed9cf818288eed9dc50ffda7a?pvs=204). Source application commit: `e63a88f`.
 This describes the existing source workflow, not a verified clinical procedure.
 
 ## Standard Audiometry

@@ -1,6 +1,8 @@
 # Current algorithms and research limits
 
-Last updated: 2026-11-05. Source version: 1.0.0+1. Status: unpublished draft.
+Last updated: 2026-11-05. Source version: 1.0.0+1. Notion status: published and read back.
+
+[Open published Notion page](https://app.notion.com/p/40ff7c8ed9cf81a9b5bbe06aa445cdb2?pvs=204). Source application commit: `e63a88f`.
 
 Standard PTA changes a normalized playback-volume control after Yes/No responses.
 GP chooses which frequency to measure next using uncertainty, not measured
