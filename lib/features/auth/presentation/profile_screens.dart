@@ -102,6 +102,13 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
   late TextEditingController _n;
   late TextEditingController _e;
   @override
+  void dispose() {
+    _n.dispose();
+    _e.dispose();
+    super.dispose();
+  }
+
+  @override
   void initState() {
     super.initState();
     _n = TextEditingController(text: GlobalSettings.userName.value);

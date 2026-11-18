@@ -59,6 +59,7 @@ class LoginScreen extends StatelessWidget {
               OutlinedButton.icon(
                 onPressed: () async {
                   await AuthService.signInWithGoogle();
+                  if (!context.mounted) return;
                   Navigator.pushReplacementNamed(context, '/dashboard');
                 },
                 icon: const FaIcon(

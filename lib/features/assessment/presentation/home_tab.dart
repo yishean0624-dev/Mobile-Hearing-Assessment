@@ -3,7 +3,7 @@ import 'package:mobile_hearing_app/core/utils/app_translations.dart';
 import 'package:mobile_hearing_app/core/services/global_settings.dart';
 
 import '../../pta/domain/test_mode.dart';
-import 'noise_check_screen.dart';
+import '../../participants/presentation/participant_details_screen.dart';
 
 class HomeTab extends StatelessWidget {
   const HomeTab({super.key});
@@ -83,7 +83,7 @@ class HomeTab extends StatelessWidget {
               _buildPremiumCard(
                 context: context,
                 title: "Standard Audiometry",
-                subtitle: "Baseline AI diagnostic in a quiet environment",
+                subtitle: "Prototype tone assessment in a quiet environment",
                 icon: Icons.speed,
                 colors: [Colors.blue.shade400, Colors.blue.shade700],
                 mode: TestMode.standard,
@@ -92,8 +92,7 @@ class HomeTab extends StatelessWidget {
               _buildPremiumCard(
                 context: context,
                 title: "FS Test Battery",
-                subtitle:
-                    "Combined Narrowband & Notched-Noise clinical assessment",
+                subtitle: "Two-phase frequency-selectivity research test",
                 icon: Icons.analytics,
                 colors: [Colors.purple.shade400, Colors.purple.shade700],
                 mode: TestMode.fsTest,
@@ -117,7 +116,9 @@ class HomeTab extends StatelessWidget {
     return GestureDetector(
       onTap: () => Navigator.push(
         context,
-        MaterialPageRoute(builder: (context) => NoiseCheckScreen(mode: mode)),
+        MaterialPageRoute(
+          builder: (context) => ParticipantDetailsScreen(mode: mode),
+        ),
       ),
       child: Container(
         decoration: BoxDecoration(

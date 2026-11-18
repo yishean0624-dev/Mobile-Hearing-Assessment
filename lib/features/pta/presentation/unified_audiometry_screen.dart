@@ -1,24 +1,36 @@
+import 'dart:async';
 import 'dart:math';
 
 import 'package:flutter/material.dart';
-import 'package:audioplayers/audioplayers.dart';
+import 'package:mobile_hearing_app/core/audio/assessment_audio.dart';
+import 'package:mobile_hearing_app/core/audio/assessment_assets.dart';
 import 'package:mobile_hearing_app/core/utils/app_translations.dart';
 import 'package:mobile_hearing_app/core/storage/storage_manager.dart';
 
 import '../domain/test_mode.dart';
 import '../domain/gaussian_process.dart';
 import '../../results/presentation/score_gauge_screen.dart';
+import '../../participants/domain/participant_profile.dart';
 
 class UnifiedAudiometryScreen extends StatefulWidget {
   final TestMode mode;
-  const UnifiedAudiometryScreen({super.key, required this.mode});
+  final ParticipantProfile? participant;
+  final AssessmentAudio? audio;
+  final Future<List<String>> Function(TestMode)? checkAssets;
+  const UnifiedAudiometryScreen({
+    super.key,
+    required this.mode,
+    this.participant,
+    this.audio,
+    this.checkAssets,
+  });
   @override
   State<UnifiedAudiometryScreen> createState() =>
       _UnifiedAudiometryScreenState();
 }
 
 class _UnifiedAudiometryScreenState extends State<UnifiedAudiometryScreen>
-    with SingleTickerProviderStateMixin {
+    with SingleTickerProviderStateMixin, WidgetsBindingObserver {
   bool isPracticeMode = true;
   bool isPlayingSample = false;
   bool isPlayingSampleNoise = false;
@@ -31,8 +43,14 @@ class _UnifiedAudiometryScreenState extends State<UnifiedAudiometryScreen>
   bool left = true;
   double confidence = 0.0;
   bool isMasking = false;
-  final AudioPlayer maskingPlayer = AudioPlayer();
-  final AudioPlayer tonePlayer = AudioPlayer();
+  late final AssessmentAudioSession _audioSession;
+  Timer? _playbackTimer;
+  bool _busy = false,
+      _assetsReady = false,
+      _checkingAssets = true,
+      _suspended = false;
+  int _audioRequest = 0;
+  String? _audioError;
   bool hasReversed = false;
   int thresholdConfirmations = 0;
   GaussianProcess gp = GaussianProcess();
@@ -47,6 +65,11 @@ class _UnifiedAudiometryScreenState extends State<UnifiedAudiometryScreen>
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _audioSession = AssessmentAudioSession(
+      widget.audio ?? AudioPlayersAssessmentAudio(),
+    );
+    _checkAssets();
     // Dynamic Frequency Pool: Bypasses 250Hz in FS Mode
     pool = widget.mode == TestMode.standard
         ? [250, 500, 1000, 1500, 2000, 3000, 4000, 6000, 8000]
@@ -55,46 +78,119 @@ class _UnifiedAudiometryScreenState extends State<UnifiedAudiometryScreen>
       vsync: this,
       duration: const Duration(seconds: 1),
     )..repeat(reverse: true);
-    maskingPlayer.setReleaseMode(ReleaseMode.loop);
-    tonePlayer.setReleaseMode(ReleaseMode.loop);
   }
 
-  void _playSample() async {
-    await tonePlayer.setBalance(0.0);
-
-    // Choose file based on the test mode
-    String sampleFile = (widget.mode == TestMode.fsTest)
-        ? "pulsed_tone_1000.wav"
-        : "tone_1000.wav";
-
-    await tonePlayer.play(AssetSource(sampleFile), volume: 0.5);
-    setState(() => isPlayingSample = true);
+  Future<void> _checkAssets() async {
+    if (mounted) setState(() => _checkingAssets = true);
+    try {
+      final missing = await (widget.checkAssets ?? AssessmentAssets.missingFor)(
+        widget.mode,
+      );
+      if (!mounted) return;
+      setState(() {
+        _assetsReady = missing.isEmpty;
+        _audioError = missing.isEmpty ? null : 'Assessment audio files are unavailable. Contact the project maintainer.';
+      });
+    } catch (_) {
+      if (mounted) {
+        setState(
+          () => _audioError =
+              'Unable to check assessment audio files. Please retry.',
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _checkingAssets = false);
+    }
   }
 
-  void _stopSample() {
-    tonePlayer.stop();
-    setState(() => isPlayingSample = false);
+  void _schedulePlay(Duration delay) {
+    _playbackTimer?.cancel();
+    _playbackTimer = Timer(delay, () {
+      if (mounted && !_suspended && _assetsReady) _play();
+    });
   }
 
-  void _playSampleNoise() async {
-    await tonePlayer.stop();
-    setState(() => isPlayingSample = false);
-    String sampleNoise = widget.mode == TestMode.standard
-        ? "noise_1000_nb.wav"
-        : "noise_1000_p70.wav";
-    await maskingPlayer.setBalance(0.0);
-    await maskingPlayer.play(AssetSource(sampleNoise), volume: 0.8);
-    setState(() => isPlayingSampleNoise = true);
+  Future<void> _runAudio(
+    Future<void> Function(bool Function() isCurrent) action,
+    VoidCallback onPlayed,
+  ) async {
+    if (!mounted || _busy || !_assetsReady || _suspended) return;
+    final request = ++_audioRequest;
+    setState(() {
+      _busy = true;
+      _audioError = null;
+      isPlaying = false;
+      isPlayingSample = false;
+      isPlayingSampleNoise = false;
+    });
+    try {
+      final completed = await _audioSession.run(action);
+      if (completed && mounted && !_suspended && request == _audioRequest) {
+        setState(onPlayed);
+      }
+    } catch (_) {
+      if (mounted && request == _audioRequest) {
+        setState(() {
+          isPlaying = false;
+          _audioError = 'Audio playback failed. Check the assessment audio and try again.';
+        });
+      }
+    } finally {
+      if (mounted && request == _audioRequest) setState(() => _busy = false);
+    }
   }
 
-  void _stopSampleNoise() {
-    maskingPlayer.stop();
-    setState(() => isPlayingSampleNoise = false);
+  void _playSample() {
+    final file = widget.mode == TestMode.fsTest
+        ? 'pulsed_tone_1000.wav'
+        : 'tone_1000.wav';
+    _runAudio(
+      (isCurrent) async {
+        await _audioSession.audio.stop();
+        if (!isCurrent()) return;
+        await _audioSession.audio.playTone(
+          file,
+          0.5,
+          0.0,
+          isCurrent: isCurrent,
+        );
+      },
+      () {
+        isPlayingSample = true;
+        isPlayingSampleNoise = false;
+      },
+    );
   }
+
+  void _stopSample() => _stop();
+
+  void _playSampleNoise() {
+    final file = widget.mode == TestMode.standard
+        ? 'noise_1000_nb.wav'
+        : 'noise_1000_p70.wav';
+    _runAudio(
+      (isCurrent) async {
+        await _audioSession.audio.stop();
+        if (!isCurrent()) return;
+        await _audioSession.audio.playMask(
+          file,
+          0.8,
+          0.0,
+          isCurrent: isCurrent,
+        );
+      },
+      () {
+        isPlayingSample = false;
+        isPlayingSampleNoise = true;
+      },
+    );
+  }
+
+  void _stopSampleNoise() => _stop();
 
   void _startRealTest() {
-    _stopSample();
-    _stopSampleNoise();
+    if (!_assetsReady || _busy || _suspended) return;
+    _stop();
     setState(() => isPracticeMode = false);
     _startNewFreq(1000);
   }
@@ -132,100 +228,119 @@ class _UnifiedAudiometryScreenState extends State<UnifiedAudiometryScreen>
       thresholdConfirmations = 0;
       isPlaying = false;
     });
-    maskingPlayer.stop();
-    tonePlayer.stop();
-    Future.delayed(const Duration(milliseconds: 500), _play);
+    _stop();
+    _schedulePlay(const Duration(milliseconds: 500));
   }
 
-  void _play() async {
+  void _play() {
+    if (_busy || !_assetsReady || _suspended) return;
     double toneBal = left ? -1.0 : 1.0;
-    String noiseFile = "";
+    String noiseFile = '';
     double maskBal = 0.0;
-
     if (widget.mode == TestMode.standard) {
       isMasking = !left && (vol - savedLeftEarThreshold > 0.4);
-      noiseFile = "noise_${freq}_nb.wav";
+      noiseFile = 'noise_${freq}_nb.wav';
       maskBal = left ? 1.0 : -1.0;
     } else if (widget.mode == TestMode.fsTest) {
       isMasking = true;
       maskBal = left ? -1.0 : 1.0;
-      if (!isNotchPhase) {
-        noiseFile = "noise_${freq}_nb.wav";
-      } else {
-        noiseFile = "noise_${freq}_p70.wav";
+      noiseFile = !isNotchPhase
+          ? 'noise_${freq}_nb.wav'
+          : 'noise_${freq}_p70.wav';
+    }
+    final toneFile = widget.mode == TestMode.fsTest
+        ? 'pulsed_tone_$freq.wav'
+        : 'tone_$freq.wav';
+    _runAudio((isCurrent) async {
+      await _audioSession.audio.stop();
+      if (!isCurrent()) return;
+      if (isMasking) {
+        await _audioSession.audio.playMask(
+          noiseFile,
+          1.0,
+          maskBal,
+          isCurrent: isCurrent,
+        );
+        if (!isCurrent()) return;
       }
-    }
-
-    setState(() {});
-    await maskingPlayer.stop();
-    if (isMasking) {
-      await maskingPlayer.setBalance(maskBal);
-      await maskingPlayer.play(AssetSource(noiseFile), volume: 1.0);
-    }
-
-    await tonePlayer.setBalance(toneBal);
-
-    // --- DYNAMIC TONE SELECTION ---
-    // If it's the FS Battery test (Phase 2), use pulsed tones. Otherwise, use continuous.
-    String toneFile = (widget.mode == TestMode.fsTest)
-        ? "pulsed_tone_$freq.wav"
-        : "tone_$freq.wav";
-
-    await tonePlayer.play(AssetSource(toneFile), volume: vol);
-    setState(() => isPlaying = true);
+      await _audioSession.audio.playTone(
+        toneFile,
+        vol,
+        toneBal,
+        isCurrent: isCurrent,
+      );
+    }, () => isPlaying = true);
   }
 
   void _stop() {
-    tonePlayer.stop();
-    maskingPlayer.stop();
-    setState(() => isPlaying = false);
+    ++_audioRequest;
+    _playbackTimer?.cancel();
+    unawaited(
+      _audioSession.stop().catchError((Object _) {
+        if (mounted) {
+          setState(
+            () => _audioError = 'Unable to stop audio. Exit the assessment and check the device.',
+          );
+        }
+      }),
+    );
+    if (mounted) {
+      setState(() {
+        isPlaying = false;
+        isPlayingSample = false;
+        isPlayingSampleNoise = false;
+        _busy = false;
+      });
+    }
   }
 
   double _cleanVol(double value) => (value * 100).round() / 100.0;
 
   /// Handles user confirmation of hearing the tone (A "Hit").
-  /// Follows the standard 10-down/5-up clinical bracketing procedure.
+  /// Preserves the legacy normalized-volume staircase (not calibrated dB).
   void _yes() {
+    if (!isPlaying || _busy || _suspended) return;
     _stop();
     if (vol <= 0.01) {
       // Minimum volume reached; record as threshold.
       _recordAndNext();
     } else {
       setState(() {
-        // User heard the tone, decrease volume by 10 dB (-0.10)
+        // User heard the tone, decrease the normalized volume by 0.10 (not a measured dB step)
         vol = _cleanVol(vol - 0.10).clamp(0.0, 1.0);
         hasReversed = true;
       });
       // Variable inter-stimulus interval to prevent rhythmic anticipation
       int randomDelayMs = 1000 + Random().nextInt(1500);
-      Future.delayed(Duration(milliseconds: randomDelayMs), _play);
+      _schedulePlay(Duration(milliseconds: randomDelayMs));
     }
   }
 
   /// Handles a user's failure to hear the tone (A "Miss").
   void _no() {
+    if (!isPlaying || _busy || _suspended) return;
     _stop();
     if (vol >= 1.0) {
       // Maximum volume reached; record as threshold to prevent infinite loops.
       _recordAndNext();
     } else if (hasReversed) {
       setState(() {
-        // User missed the tone after a reversal, increase by 5 dB (+0.05)
+        // User missed the tone after a reversal, increase normalized volume by 0.05 (not a measured dB step)
         vol = _cleanVol(vol + 0.05).clamp(0.0, 1.0);
         thresholdConfirmations++;
       });
-      // Clinical standard requires 2 out of 3 ascending responses to confirm a threshold.
+      // Legacy behavior counts misses after reversal; this is not validated threshold confirmation.
       if (thresholdConfirmations >= 2) {
         _recordAndNext();
       } else {
         int randomDelayMs = 1000 + Random().nextInt(1500);
-        Future.delayed(Duration(milliseconds: randomDelayMs), _play);
+        _schedulePlay(Duration(milliseconds: randomDelayMs));
       }
     } else {
       // Initial ascending phase (haven't crossed the threshold yet), increase by 5 dB.
       setState(() => vol = _cleanVol(vol + 0.05).clamp(0.0, 1.0));
       int randomDelayMs = 1000 + Random().nextInt(1500);
-      Future.delayed(Duration(milliseconds: randomDelayMs), _play);
+      _schedulePlay(Duration(milliseconds: randomDelayMs));
     }
   }
 
@@ -336,10 +451,8 @@ class _UnifiedAudiometryScreenState extends State<UnifiedAudiometryScreen>
       return;
     }
 
-    // --- APPLY FREQUENCY-SPECIFIC HARDWARE CALIBRATION OFFSETS ---
-    // These offsets account for the non-linear frequency response of consumer headphones
-    // (e.g., RETSPL - Reference Equivalent Threshold Sound Pressure Levels) to align
-    // raw device output with standard clinical dB HL values.
+    // Legacy offsets are preserved for compatibility. No measurement evidence
+    // establishes these constants as hardware calibration or dB HL conversion.
     final Map<String, double> calibrationOffsets = {
       "250": 0.10, // Low freq roll-off compensation (+10 dB)
       "500": 0.12,
@@ -352,7 +465,7 @@ class _UnifiedAudiometryScreenState extends State<UnifiedAudiometryScreen>
       "8000": 0.20, // Extreme high-frequency roll-off (+20 dB)
     };
 
-    /// Safely applies calibration offsets while preventing clipping above 100 dB HL.
+    /// Applies legacy offsets and bounds the software value to [0, 1].
     double applyCalibration(String freqKey, double rawVol) {
       double offset = calibrationOffsets[freqKey] ?? 0.15;
       return (rawVol + offset).clamp(0.0, 1.0);
@@ -395,6 +508,8 @@ class _UnifiedAudiometryScreenState extends State<UnifiedAudiometryScreen>
     String typeStr = widget.mode == TestMode.standard ? 'standard' : 'fs_test';
 
     final res = {
+      if (widget.participant != null)
+        'participant': widget.participant!.toJson(),
       'type': typeStr,
       'date': "${m[n.month - 1]} ${n.day}, ${n.year}",
       'score': score,
@@ -408,6 +523,7 @@ class _UnifiedAudiometryScreenState extends State<UnifiedAudiometryScreen>
     };
 
     await StorageManager.addTestResult(res);
+    if (!mounted) return;
     Navigator.pushReplacement(
       context,
       MaterialPageRoute(builder: (c) => ScoreGaugeScreen(data: res)),
@@ -415,9 +531,26 @@ class _UnifiedAudiometryScreenState extends State<UnifiedAudiometryScreen>
   }
 
   @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state != AppLifecycleState.resumed && !_suspended) {
+      _suspended = true;
+      _stop();
+      setState(
+        () => _audioError = isPracticeMode
+            ? 'Audio paused. Return to the app and play the sample again.'
+            : 'Assessment paused. Return to the app and tap Resume tone.',
+      );
+    } else if (state == AppLifecycleState.resumed) {
+      setState(() => _suspended = false);
+    }
+  }
+
+  @override
   void dispose() {
-    tonePlayer.dispose();
-    maskingPlayer.dispose();
+    ++_audioRequest;
+    WidgetsBinding.instance.removeObserver(this);
+    _playbackTimer?.cancel();
+    unawaited(_audioSession.close().catchError((Object _) {}));
     _pulseController.dispose();
     super.dispose();
   }
@@ -443,13 +576,46 @@ class _UnifiedAudiometryScreenState extends State<UnifiedAudiometryScreen>
           icon: const Icon(Icons.close),
           onPressed: () {
             _stop();
-            _stopSample();
-            _stopSampleNoise();
             Navigator.pop(context);
           },
         ),
       ),
-      body: isPracticeMode ? _buildPracticeUI() : _buildTestUI(),
+      body: Column(
+        children: [
+          const Padding(
+            padding: EdgeInsets.all(12),
+            child: Text(
+              'Research prototype: levels are uncalibrated and results are not clinically validated.',
+              textAlign: TextAlign.center,
+            ),
+          ),
+          if (_checkingAssets) const LinearProgressIndicator(),
+          if (_audioError != null)
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: Text(
+                _audioError!,
+                textAlign: TextAlign.center,
+                style: const TextStyle(color: Colors.red),
+              ),
+            ),
+          if (!_assetsReady && !_checkingAssets)
+            TextButton(
+              onPressed: _checkAssets,
+              child: const Text('Retry audio check'),
+            ),
+          if (!isPracticeMode && !isPlaying && !_busy && _assetsReady)
+            TextButton(
+              onPressed: _suspended ? null : _play,
+              child: const Text('Resume tone'),
+            ),
+          Expanded(
+            child: isPracticeMode
+                ? SingleChildScrollView(child: _buildPracticeUI())
+                : _buildTestUI(),
+          ),
+        ],
+      ),
     );
   }
 
@@ -500,7 +666,9 @@ class _UnifiedAudiometryScreenState extends State<UnifiedAudiometryScreen>
                         label: Text(
                           isPlayingSample ? t('stop_sample') : t('play_sample'),
                         ),
-                        onPressed: isPlayingSample ? _stopSample : _playSample,
+                        onPressed: !_assetsReady || _busy || _suspended
+                            ? null
+                            : (isPlayingSample ? _stopSample : _playSample),
                       ),
                       const SizedBox(height: 12),
                       ElevatedButton.icon(
@@ -521,9 +689,11 @@ class _UnifiedAudiometryScreenState extends State<UnifiedAudiometryScreen>
                               ? "Stop Sample Noise"
                               : "Play Sample Noise",
                         ),
-                        onPressed: isPlayingSampleNoise
-                            ? _stopSampleNoise
-                            : _playSampleNoise,
+                        onPressed: !_assetsReady || _busy || _suspended
+                            ? null
+                            : (isPlayingSampleNoise
+                                  ? _stopSampleNoise
+                                  : _playSampleNoise),
                       ),
                     ],
                   )
@@ -545,7 +715,9 @@ class _UnifiedAudiometryScreenState extends State<UnifiedAudiometryScreen>
                       isPlayingSample ? t('stop_sample') : t('play_sample'),
                       style: const TextStyle(fontSize: 18),
                     ),
-                    onPressed: isPlayingSample ? _stopSample : _playSample,
+                    onPressed: !_assetsReady || _busy || _suspended
+                        ? null
+                        : (isPlayingSample ? _stopSample : _playSample),
                   ),
           ),
           const SizedBox(height: 40),
@@ -558,7 +730,9 @@ class _UnifiedAudiometryScreenState extends State<UnifiedAudiometryScreen>
                 padding: const EdgeInsets.symmetric(vertical: 20),
                 minimumSize: const Size(double.infinity, 60),
               ),
-              onPressed: _startRealTest,
+              onPressed: !_assetsReady || _busy || _suspended
+                  ? null
+                  : _startRealTest,
               child: Text(
                 t('start_actual_test'),
                 style: const TextStyle(
@@ -689,7 +863,7 @@ class _UnifiedAudiometryScreenState extends State<UnifiedAudiometryScreen>
             children: [
               Expanded(
                 child: ElevatedButton(
-                  onPressed: _no,
+                  onPressed: isPlaying && !_busy && !_suspended ? _no : null,
                   style: ElevatedButton.styleFrom(
                     backgroundColor: Colors.red.shade50,
                     foregroundColor: Colors.red,
@@ -701,7 +875,7 @@ class _UnifiedAudiometryScreenState extends State<UnifiedAudiometryScreen>
               const SizedBox(width: 20),
               Expanded(
                 child: ElevatedButton(
-                  onPressed: _yes,
+                  onPressed: isPlaying && !_busy && !_suspended ? _yes : null,
                   style: ElevatedButton.styleFrom(
                     backgroundColor: tCol,
                     foregroundColor: Colors.white,

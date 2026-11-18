@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:mobile_hearing_app/core/utils/app_translations.dart';
 
 import 'clinical_audiogram_screen.dart';
+import '../../participants/presentation/widgets/participant_summary.dart';
 import 'widgets/gauge_painter.dart';
 
 class ScoreGaugeScreen extends StatelessWidget {
@@ -46,6 +47,11 @@ class ScoreGaugeScreen extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.center,
             children: [
               const SizedBox(height: 20),
+              const Text(
+                'Research prototype. Uncalibrated output; this score is not a diagnosis.',
+                textAlign: TextAlign.center,
+              ),
+              ParticipantSummary(result: data),
               // Dynamic UI: Gauge for Standard, Icon for FS
               if (!isFsTest) ...[
                 SizedBox(
@@ -64,7 +70,7 @@ class ScoreGaugeScreen extends StatelessWidget {
                   ),
                 ),
                 Text(
-                  "Your hearing is $status.",
+                  "Prototype category: $status.",
                   style: const TextStyle(fontSize: 20, color: Colors.blue),
                   textAlign: TextAlign.center,
                 ),
@@ -83,7 +89,7 @@ class ScoreGaugeScreen extends StatelessWidget {
                 const Padding(
                   padding: EdgeInsets.symmetric(horizontal: 20),
                   child: Text(
-                    "Your auditory filter bandwidths have been successfully mapped. Please view the clinical report to see your frequency selectivity breakdown.",
+                    "The two-phase research test is complete. View the assessment report to compare recorded levels.",
                     textAlign: TextAlign.center,
                     style: TextStyle(fontSize: 16, color: Colors.grey),
                   ),
@@ -98,7 +104,7 @@ class ScoreGaugeScreen extends StatelessWidget {
                   ),
                 ),
                 icon: const Icon(Icons.show_chart),
-                label: const Text('View Clinical Report'),
+                label: const Text('View Assessment Report'),
                 style: OutlinedButton.styleFrom(
                   padding: const EdgeInsets.symmetric(
                     horizontal: 20,

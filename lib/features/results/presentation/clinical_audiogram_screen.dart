@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:mobile_hearing_app/core/utils/app_translations.dart';
 
 import 'widgets/audiogram_painter.dart';
+import '../../participants/presentation/widgets/participant_summary.dart';
 
 class ClinicalAudiogramScreen extends StatelessWidget {
   final Map<String, dynamic> data;
@@ -43,6 +44,14 @@ class ClinicalAudiogramScreen extends StatelessWidget {
         padding: const EdgeInsets.all(16),
         child: Column(
           children: [
+            ParticipantSummary(result: data),
+            const Padding(
+              padding: EdgeInsets.all(12),
+              child: Text(
+                'Research prototype. Values are relative software levels, not calibrated dB HL. Results are not clinically validated.',
+                textAlign: TextAlign.center,
+              ),
+            ),
             const SizedBox(height: 20),
             Container(
               decoration: BoxDecoration(
@@ -308,7 +317,7 @@ class ClinicalAudiogramScreen extends StatelessWidget {
                 ),
                 Expanded(
                   child: Text(
-                    "Left (dB HL)",
+                    "Left (relative)",
                     textAlign: TextAlign.center,
                     style: TextStyle(
                       fontWeight: FontWeight.bold,
@@ -318,7 +327,7 @@ class ClinicalAudiogramScreen extends StatelessWidget {
                 ),
                 Expanded(
                   child: Text(
-                    "Right (dB HL)",
+                    "Right (relative)",
                     textAlign: TextAlign.center,
                     style: TextStyle(
                       fontWeight: FontWeight.bold,
@@ -332,12 +341,12 @@ class ClinicalAudiogramScreen extends StatelessWidget {
           const SizedBox(height: 8),
           ...testedFreqs.map((freq) {
             String fStr = freq.toString();
-            // Convert the raw 0.0-1.0 volume back to dB HL (0-100)
+            // Legacy relative software scale; no calibrated dB HL conversion.
             String lStr = left.containsKey(fStr)
-                ? "${(left[fStr] * 100).toInt()} dB"
+                ? "${(left[fStr] * 100).toInt()} rel."
                 : "-";
             String rStr = right.containsKey(fStr)
-                ? "${(right[fStr] * 100).toInt()} dB"
+                ? "${(right[fStr] * 100).toInt()} rel."
                 : "-";
 
             return Padding(

@@ -1,0 +1,40 @@
+import 'dart:convert';
+
+import 'package:shared_preferences/shared_preferences.dart';
+
+import '../domain/participant_profile.dart';
+
+/// Device-local profiles, separate from the operator's account/profile settings.
+class ParticipantRepository {
+  ParticipantRepository(this.preferences);
+
+  static const storageKey = 'assessment_participants_v1';
+  final SharedPreferences preferences;
+
+  Future<List<ParticipantProfile>> load() async {
+    final stored = preferences.getString(storageKey);
+    if (stored == null) return [];
+    final decoded = jsonDecode(stored);
+    if (decoded is! List) {
+      throw const FormatException('Invalid saved participant list.');
+    }
+    return decoded.map((entry) {
+      if (entry is! Map) {
+        throw const FormatException('Invalid saved participant.');
+      }
+      return ParticipantProfile.fromJson(Map<String, dynamic>.from(entry));
+    }).toList();
+  }
+
+  Future<void> save(ParticipantProfile participant) async {
+    // Read first: never overwrite a malformed/unsupported existing list.
+    final profiles = await load();
+    profiles.removeWhere((item) => item.id == participant.id);
+    profiles.insert(0, participant);
+    final saved = await preferences.setString(
+      storageKey,
+      jsonEncode(profiles.map((item) => item.toJson()).toList()),
+    );
+    if (!saved) throw StateError('Participant details could not be saved.');
+  }
+}

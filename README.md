@@ -5,8 +5,9 @@ includes Standard Pure-Tone Audiometry (PTA), a Frequency Selectivity (FS) batte
 demo login, local profile/history and reports. English antiphasic Digits-in-Noise
 (DIN) and combined PTA/DIN assessment are planned.
 
-Audio assets and microphone handling remain incomplete; calibration and clinical
-validation have not been demonstrated.
+Approved audio assets are not installed. Permission handling, fresh-reading checks
+and playback cleanup are implemented but still require physical-device verification.
+Calibration and clinical validation have not been demonstrated.
 
 ## Setup and checks
 
@@ -23,13 +24,28 @@ flutter test
 ```
 
 Replace `<android-device-id>` with the Android ID shown by `flutter devices`.
-The existing test suite passes; analysis has 24 inherited findings. Full setup,
+The test suite passes; analysis still reports inherited findings. Full setup,
 known blockers and verification details are in Notion.
+
+## Finding the code
+
+- `lib/main.dart` starts the app; `lib/app/` connects its screens.
+- `lib/features/` groups app code by purpose: `auth`, `participants`,
+  `assessment`, `pta` (hearing-test logic), and `results`.
+- Within a feature, `presentation` contains screens/widgets, `domain` contains
+  models/calculations, and `data` handles saving/loading where needed.
+- `lib/core/` holds shared audio, storage, settings and translations.
+- `test/` groups checks under `app`, `features`, and `core`;
+  `support` contains simulated audio/microphones used by those checks.
+  Run all checks with `flutter test`; these files are development checks,
+  not extra tests a participant must complete.
 
 ## Documentation
 
 **Notion is the single source of truth for all detailed documentation.**
-GitHub contains source code, tests, configuration and this concise README.
+GitHub contains app source code, configuration and this concise README.
+Automated checks are kept locally in the Git-ignored `test/` folder; a fresh
+clone does not include the local test suite.
 
 - [Project home](https://app.notion.com/p/40ff7c8ed9cf81b9a6fff8afd2a2a77c)
 - [Start Here — installation and first Android run](https://app.notion.com/p/40ff7c8ed9cf8106bfcccb9f3e8be387?pvs=204)
