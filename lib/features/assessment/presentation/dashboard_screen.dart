@@ -3,7 +3,7 @@ import 'package:mobile_hearing_app/core/utils/app_translations.dart';
 
 import 'home_tab.dart';
 import '../../results/presentation/history_tab.dart';
-import '../../auth/presentation/profile_screens.dart';
+import '../../developer/presentation/developer_screen.dart';
 
 class DashboardScreen extends StatefulWidget {
   const DashboardScreen({super.key});
@@ -13,20 +13,42 @@ class DashboardScreen extends StatefulWidget {
 
 class _DashboardScreenState extends State<DashboardScreen> {
   int _selectedIndex = 0;
-  final List<Widget> _pages = [
-    const HomeTab(),
-    const HistoryTab(),
-    const ProfileTab(),
-  ];
+  int _sequence = 0;
+  DateTime? _sequenceStarted;
+  void _tap(int index) {
+    final now = DateTime.now();
+    if (_sequenceStarted == null ||
+        now.difference(_sequenceStarted!) > const Duration(seconds: 8)) {
+      _sequence = 0;
+    }
+    const sequence = [0, 1, 1, 1, 0];
+    if (index == sequence[_sequence]) {
+      if (_sequence == 0) _sequenceStarted = now;
+      _sequence++;
+    } else {
+      _sequence = index == 0 ? 1 : 0;
+      _sequenceStarted = now;
+    }
+    setState(() => _selectedIndex = index);
+    if (_sequence == sequence.length) {
+      _sequence = 0;
+      Navigator.push(
+        context,
+        MaterialPageRoute(builder: (_) => const DeveloperScreen()),
+      );
+    }
+  }
+
+  final List<Widget> _pages = [const HomeTab(), const HistoryTab()];
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       body: _pages[_selectedIndex],
       bottomNavigationBar: BottomNavigationBar(
         currentIndex: _selectedIndex,
-        onTap: (index) => setState(() => _selectedIndex = index),
-        selectedItemColor: Colors.blue,
-        unselectedItemColor: Colors.grey,
+        onTap: _tap,
+        selectedItemColor: Theme.of(context).colorScheme.primary,
+        unselectedItemColor: Theme.of(context).colorScheme.onSurfaceVariant,
         items: [
           BottomNavigationBarItem(
             icon: const Icon(Icons.home),
@@ -35,10 +57,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
           BottomNavigationBarItem(
             icon: const Icon(Icons.history),
             label: t('history'),
-          ),
-          BottomNavigationBarItem(
-            icon: const Icon(Icons.person),
-            label: t('profile'),
           ),
         ],
       ),

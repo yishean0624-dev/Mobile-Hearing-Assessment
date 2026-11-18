@@ -2,7 +2,7 @@
 
 Flutter Android Final Year Project for hearing-assessment research. The prototype
 includes Standard Pure-Tone Audiometry (PTA), a Frequency Selectivity (FS) battery,
-demo login, local profile/history and reports. English antiphasic Digits-in-Noise
+local participant records, history and reports. English antiphasic Digits-in-Noise
 (DIN) and combined PTA/DIN assessment are planned.
 
 Approved audio assets are not installed. Permission handling, fresh-reading checks
@@ -30,8 +30,8 @@ known blockers and verification details are in Notion.
 ## Finding the code
 
 - `lib/main.dart` starts the app; `lib/app/` connects its screens.
-- `lib/features/` groups app code by purpose: `auth`, `participants`,
-  `assessment`, `pta` (hearing-test logic), and `results`.
+- `lib/features/` groups app code by purpose: `participants`, `assessment`,
+  `pta` (hearing-test logic), and `results`.
 - Within a feature, `presentation` contains screens/widgets, `domain` contains
   models/calculations, and `data` handles saving/loading where needed.
 - `lib/core/` holds shared audio, storage, settings and translations.

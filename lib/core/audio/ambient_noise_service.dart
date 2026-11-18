@@ -6,6 +6,7 @@ import 'package:noise_meter/noise_meter.dart';
 import 'package:permission_handler/permission_handler.dart';
 
 import 'ambient_microphone.dart';
+import '../services/developer_settings.dart';
 
 class AmbientNoiseService {
   AmbientNoiseService({
@@ -25,7 +26,7 @@ class AmbientNoiseService {
                ? AndroidAmbientMicrophone()
                : null);
 
-  static const double maxAcceptableNoiseDb = 45.0;
+  static double get maxAcceptableNoiseDb => DeveloperSettings.noiseLimit.value;
   final Future<bool> Function() _requestPermission;
   final Future<bool> Function() _requestBluetoothPermission;
   final Stream<double> Function() _readings;

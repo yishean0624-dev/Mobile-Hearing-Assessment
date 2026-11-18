@@ -8,14 +8,8 @@ String t(String key) =>
 class AppTranslations {
   static const Map<String, Map<String, String>> data = {
     'English': {
-      'welcome': 'Welcome Back',
-      'login': 'Login',
       'dashboard': 'Dashboard',
       'history': 'Test History',
-      'profile': 'My Profile',
-      'edit_profile': 'Edit Profile',
-      'language': 'Language',
-      'logout': 'Logout',
       'left_ear': 'Left Ear',
       'right_ear': 'Right Ear',
       'ai_confidence': 'Model confidence',
