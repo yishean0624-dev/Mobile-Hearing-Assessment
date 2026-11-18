@@ -1,4 +1,4 @@
-# Mobile Hearing Assessment
+# Auricheck
 
 Flutter Android Final Year Project for hearing-assessment research. The prototype
 includes Standard Pure-Tone Audiometry (PTA), a Frequency Selectivity (FS) battery,

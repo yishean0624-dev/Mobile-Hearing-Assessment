@@ -10,6 +10,7 @@ class ClinicalPalette extends ThemeExtension<ClinicalPalette> {
   final Color onFsModeContainer;
   final Color simulationBanner;
   final Color onSimulationBanner;
+  final LinearGradient brandGradient;
 
   const ClinicalPalette({
     required this.standardMode,
@@ -20,28 +21,46 @@ class ClinicalPalette extends ThemeExtension<ClinicalPalette> {
     required this.onFsModeContainer,
     required this.simulationBanner,
     required this.onSimulationBanner,
+    required this.brandGradient,
   });
 
+  // Derived from the logo's Sky Blue (#52AEF7) -> Lavender Violet (#9D6FF3) gradient
   static const light = ClinicalPalette(
-    standardMode: Color(0xFF1565C0), // Clinical Blue
-    standardModeContainer: Color(0xFFE3F2FD),
-    onStandardModeContainer: Color(0xFF0D47A1),
-    fsMode: Color(0xFF6A1B9A), // FS Purple
-    fsModeContainer: Color(0xFFF3E5F5),
-    onFsModeContainer: Color(0xFF4A148C),
-    simulationBanner: Color(0xFFFFF8E1), // Amber Warning Surface
-    onSimulationBanner: Color(0xFF795500),
+    standardMode: Color(0xFF2B82E0), // Sky-Azure Blue (right side of icon)
+    standardModeContainer: Color(0xFFE8F3FE),
+    onStandardModeContainer: Color(0xFF10498A),
+    fsMode: Color(0xFF8856EB), // Pastel Lavender Violet (left side of icon)
+    fsModeContainer: Color(0xFFF2ECFE),
+    onFsModeContainer: Color(0xFF47218C),
+    simulationBanner: Color(0xFFFFF8E6),
+    onSimulationBanner: Color(0xFF7A5600),
+    brandGradient: LinearGradient(
+      begin: Alignment.centerLeft,
+      end: Alignment.centerRight,
+      colors: [
+        Color(0xFF9D6FF3), // Logo Lavender
+        Color(0xFF52AEF7), // Logo Sky Blue
+      ],
+    ),
   );
 
   static const dark = ClinicalPalette(
-    standardMode: Color(0xFF90CAF9),
-    standardModeContainer: Color(0xFF0D47A1),
-    onStandardModeContainer: Color(0xFFE3F2FD),
-    fsMode: Color(0xFFCE93D8),
-    fsModeContainer: Color(0xFF4A148C),
-    onFsModeContainer: Color(0xFFF3E5F5),
-    simulationBanner: Color(0xFF332900),
-    onSimulationBanner: Color(0xFFFFE082),
+    standardMode: Color(0xFF8AC4FF),
+    standardModeContainer: Color(0xFF133B6B),
+    onStandardModeContainer: Color(0xFFE3F1FF),
+    fsMode: Color(0xFFC8ADFF),
+    fsModeContainer: Color(0xFF3A1E70),
+    onFsModeContainer: Color(0xFFF1EAFF),
+    simulationBanner: Color(0xFF332808),
+    onSimulationBanner: Color(0xFFFFDF85),
+    brandGradient: LinearGradient(
+      begin: Alignment.centerLeft,
+      end: Alignment.centerRight,
+      colors: [
+        Color(0xFFB38DF7),
+        Color(0xFF74C0FC),
+      ],
+    ),
   );
 
   @override
@@ -54,6 +73,7 @@ class ClinicalPalette extends ThemeExtension<ClinicalPalette> {
     Color? onFsModeContainer,
     Color? simulationBanner,
     Color? onSimulationBanner,
+    LinearGradient? brandGradient,
   }) {
     return ClinicalPalette(
       standardMode: standardMode ?? this.standardMode,
@@ -66,6 +86,7 @@ class ClinicalPalette extends ThemeExtension<ClinicalPalette> {
       onFsModeContainer: onFsModeContainer ?? this.onFsModeContainer,
       simulationBanner: simulationBanner ?? this.simulationBanner,
       onSimulationBanner: onSimulationBanner ?? this.onSimulationBanner,
+      brandGradient: brandGradient ?? this.brandGradient,
     );
   }
 
@@ -101,22 +122,85 @@ class ClinicalPalette extends ThemeExtension<ClinicalPalette> {
         other.onSimulationBanner,
         t,
       )!,
+      brandGradient: LinearGradient.lerp(
+        brandGradient,
+        other.brandGradient,
+        t,
+      )!,
     );
   }
 }
 
 class AppTheme {
-  static const _seedBlue = Color(0xFF1565C0);
+  // Primary seed matched to the logo's crisp blue-periwinkle tone
+  static const _seedPrimary = Color(0xFF3A8EE6);
+  static const _seedSecondary = Color(0xFF8856EB);
 
   static ThemeData get light {
-    final scheme = ColorScheme.fromSeed(
-      seedColor: _seedBlue,
+    final base = ColorScheme.fromSeed(
+      seedColor: _seedPrimary,
+      secondary: _seedSecondary,
       brightness: Brightness.light,
-      surface: const Color(0xFFF6F8FA), // Preserves your light grey background
     );
+
+    final scheme = base.copyWith(
+      primary: const Color(0xFF2B82E0),
+      onPrimary: Colors.white,
+      primaryContainer: const Color(0xFFE6F2FE),
+      onPrimaryContainer: const Color(0xFF0E4482),
+      secondary: const Color(0xFF8856EB),
+      onSecondary: Colors.white,
+      secondaryContainer: const Color(0xFFF1EBFE),
+      onSecondaryContainer: const Color(0xFF431E85),
+      // Cool periwinkle-tinted background matching the app icon's soft white base
+      surface: const Color(0xFFF5F7FC),
+      surfaceContainerLowest: Colors.white,
+      surfaceContainerLow: const Color(0xFFEEF2FA),
+      surfaceContainer: const Color(0xFFE7ECF7),
+      surfaceContainerHigh: const Color(0xFFDFE6F4),
+      surfaceContainerHighest: const Color(0xFFD6DFF0),
+      outlineVariant: const Color(0xFFD3DCF0),
+    );
+
     return _baseTheme(scheme, ClinicalPalette.light).copyWith(
       appBarTheme: AppBarTheme(
         backgroundColor: Colors.white,
+        foregroundColor: scheme.onSurface,
+        elevation: 0,
+        scrolledUnderElevation: 1,
+        surfaceTintColor: const Color(0xFF52AEF7),
+        centerTitle: false,
+      ),
+    );
+  }
+
+  static ThemeData get dark {
+    final base = ColorScheme.fromSeed(
+      seedColor: _seedPrimary,
+      secondary: _seedSecondary,
+      brightness: Brightness.dark,
+    );
+
+    final scheme = base.copyWith(
+      primary: const Color(0xFF74C0FC),
+      onPrimary: const Color(0xFF072D59),
+      primaryContainer: const Color(0xFF133B6B),
+      onPrimaryContainer: const Color(0xFFE3F1FF),
+      secondary: const Color(0xFFB892FF),
+      onSecondary: const Color(0xFF2E1163),
+      secondaryContainer: const Color(0xFF3A1E70),
+      onSecondaryContainer: const Color(0xFFF1EAFF),
+      surface: const Color(0xFF0F131D),
+      surfaceContainerLowest: const Color(0xFF151A27),
+      surfaceContainerLow: const Color(0xFF1A2030),
+      surfaceContainer: const Color(0xFF20273A),
+      surfaceContainerHigh: const Color(0xFF273046),
+      surfaceContainerHighest: const Color(0xFF303A54),
+    );
+
+    return _baseTheme(scheme, ClinicalPalette.dark).copyWith(
+      appBarTheme: AppBarTheme(
+        backgroundColor: scheme.surfaceContainerLowest,
         foregroundColor: scheme.onSurface,
         elevation: 0,
         scrolledUnderElevation: 1,
@@ -125,17 +209,9 @@ class AppTheme {
     );
   }
 
-  static ThemeData get dark {
-    final scheme = ColorScheme.fromSeed(
-      seedColor: _seedBlue,
-      brightness: Brightness.dark,
-    );
-    return _baseTheme(scheme, ClinicalPalette.dark);
-  }
-
   static ThemeData _baseTheme(ColorScheme scheme, ClinicalPalette clinical) {
     final buttonShape = RoundedRectangleBorder(
-      borderRadius: BorderRadius.circular(12), // Preserves your 12px radius
+      borderRadius: BorderRadius.circular(12),
     );
 
     return ThemeData(
@@ -148,7 +224,7 @@ class AppTheme {
         color: scheme.surfaceContainerLowest,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(16),
-          side: BorderSide(color: scheme.outlineVariant.withValues(alpha: 0.6)),
+          side: BorderSide(color: scheme.outlineVariant.withValues(alpha: 0.65)),
         ),
         margin: EdgeInsets.zero,
       ),
@@ -170,6 +246,7 @@ class AppTheme {
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
           minimumSize: const Size(0, 48),
+          side: BorderSide(color: scheme.outlineVariant),
           shape: buttonShape,
         ),
       ),
@@ -183,6 +260,10 @@ class AppTheme {
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(12),
           borderSide: BorderSide(color: scheme.outlineVariant),
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(12),
+          borderSide: BorderSide(color: scheme.primary, width: 1.6),
         ),
         contentPadding: const EdgeInsets.symmetric(
           horizontal: 16,

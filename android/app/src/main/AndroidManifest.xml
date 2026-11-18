@@ -3,7 +3,7 @@
     <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
     <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
     <application
-        android:label="mobile_hearing_app"
+        android:label="Auricheck"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
         <activity

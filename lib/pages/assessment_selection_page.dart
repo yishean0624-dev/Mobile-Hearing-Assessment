@@ -40,16 +40,14 @@ class HomeTab extends StatelessWidget {
               children: [
                 Row(
                   children: [
-                    Container(
-                      padding: const EdgeInsets.all(12),
-                      decoration: BoxDecoration(
-                        color: palette.standardModeContainer,
-                        borderRadius: BorderRadius.circular(16),
-                      ),
-                      child: Icon(
-                        Icons.hearing,
-                        color: palette.onStandardModeContainer,
-                        size: 32,
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(16),
+                      child: Image.asset(
+                        'assets/images/auricheck_logo.png',
+                        width: 56,
+                        height: 56,
+                        fit: BoxFit.cover,
+                        semanticLabel: 'Auricheck logo',
                       ),
                     ),
                     const SizedBox(width: 16),
@@ -57,12 +55,12 @@ class HomeTab extends StatelessWidget {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          const Text(
-                            "Welcome 👋",
+                          Text(
+                            'Auricheck',
                             style: TextStyle(
-                              fontSize: 16,
-                              color: Colors.grey,
-                              fontWeight: FontWeight.w500,
+                              fontSize: 18,
+                              color: scheme.primary,
+                              fontWeight: FontWeight.w700,
                             ),
                           ),
                           const SizedBox(height: 4),

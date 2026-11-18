@@ -1,9 +1,9 @@
-import 'package:mobile_hearing_app/widgets/developer_settings_widgets.dart';
 import 'package:flutter/material.dart';
 
-import 'package:mobile_hearing_app/core/services/developer_settings.dart';
 import 'package:mobile_hearing_app/app/theme/app_theme.dart';
+import 'package:mobile_hearing_app/core/services/developer_settings.dart';
 import 'package:mobile_hearing_app/domain/test_mode.dart';
+import 'package:mobile_hearing_app/widgets/developer_settings_widgets.dart';
 
 class DeveloperScreen extends StatefulWidget {
   const DeveloperScreen({super.key});
@@ -17,6 +17,11 @@ class _DeveloperScreenState extends State<DeveloperScreen> {
     text: DeveloperSettings.noiseLimit.value.toString(),
   );
   String? _error;
+
+  bool get _isAtDefaults =>
+      !DeveloperSettings.simulation.value &&
+      DeveloperSettings.showFs.value &&
+      DeveloperSettings.noiseLimit.value == 45.0;
 
   Future<void> _save() async {
     try {
@@ -102,18 +107,60 @@ class _DeveloperScreenState extends State<DeveloperScreen> {
     return Scaffold(
       appBar: AppBar(
         title: const Text('Developer Settings'),
-        actions: [
-          IconButton(
-            tooltip: 'Restore defaults',
-            onPressed: _confirmRestoreDefaults,
-            icon: const Icon(Icons.restart_alt_rounded),
-          ),
-        ],
       ),
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
+        padding: const EdgeInsets.fromLTRB(20, 16, 20, 36),
         children: [
+          // Branded Gradient Header Card (matches logo palette)
+          Container(
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              gradient: clinical.brandGradient,
+              borderRadius: BorderRadius.circular(16),
+            ),
+            child: Row(
+              children: [
+                Container(
+                  width: 44,
+                  height: 44,
+                  decoration: BoxDecoration(
+                    color: Colors.white.withValues(alpha: 0.2),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: const Icon(
+                    Icons.tune_rounded,
+                    color: Colors.white,
+                    size: 24,
+                  ),
+                ),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Calibration & Diagnostics',
+                        style: theme.textTheme.titleSmall?.copyWith(
+                          color: Colors.white,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        'Local device overrides for testing and acoustic thresholds.',
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: Colors.white.withValues(alpha: 0.9),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+
           if (isSimActive) ...[
+            const SizedBox(height: 14),
             Container(
               padding: const EdgeInsets.all(14),
               decoration: BoxDecoration(
@@ -142,8 +189,9 @@ class _DeveloperScreenState extends State<DeveloperScreen> {
                 ],
               ),
             ),
-            const SizedBox(height: 20),
           ],
+
+          const SizedBox(height: 24),
 
           // Section 1: Modes & Feature Flags
           const DeveloperSectionHeader(title: 'Assessment Modes'),
@@ -152,9 +200,14 @@ class _DeveloperScreenState extends State<DeveloperScreen> {
             child: Column(
               children: [
                 SwitchListTile(
-                  secondary: Icon(
-                    Icons.play_circle_outline_rounded,
-                    color: scheme.primary,
+                  contentPadding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 6,
+                  ),
+                  secondary: _IconBadge(
+                    icon: Icons.play_circle_outline_rounded,
+                    iconColor: clinical.standardMode,
+                    backgroundColor: clinical.standardModeContainer,
                   ),
                   title: const Text(
                     'Simulation mode',
@@ -171,9 +224,14 @@ class _DeveloperScreenState extends State<DeveloperScreen> {
                 ),
                 const Divider(height: 1, indent: 16, endIndent: 16),
                 SwitchListTile(
-                  secondary: Icon(
-                    Icons.graphic_eq_rounded,
-                    color: clinical.fsMode,
+                  contentPadding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 6,
+                  ),
+                  secondary: _IconBadge(
+                    icon: Icons.graphic_eq_rounded,
+                    iconColor: clinical.fsMode,
+                    backgroundColor: clinical.fsModeContainer,
                   ),
                   title: const Text(
                     'Show FS Test Battery',
@@ -182,6 +240,8 @@ class _DeveloperScreenState extends State<DeveloperScreen> {
                   subtitle: const Text(
                     'Display Frequency-Specific assessment option on the main dashboard.',
                   ),
+                  activeThumbColor: clinical.fsMode,
+                  activeTrackColor: clinical.fsModeContainer,
                   value: DeveloperSettings.showFs.value,
                   onChanged: (value) async {
                     setState(() => DeveloperSettings.showFs.value = value);
@@ -212,10 +272,14 @@ class _DeveloperScreenState extends State<DeveloperScreen> {
                     decoration: InputDecoration(
                       labelText: 'Accepted surrounding-noise limit',
                       suffixText: 'rel. units',
-                      helperText: 'Uncalibrated software level. Default: 45. Quiet duration remains 5 seconds.',
+                      helperText:
+                          'Uncalibrated software level. Default: 45. Quiet duration remains 5 seconds.',
                       helperMaxLines: 3,
                       errorText: _error,
-                      prefixIcon: const Icon(Icons.mic_none_rounded),
+                      prefixIcon: Icon(
+                        Icons.mic_none_rounded,
+                        color: clinical.standardMode,
+                      ),
                     ),
                   ),
                   const SizedBox(height: 12),
@@ -231,6 +295,14 @@ class _DeveloperScreenState extends State<DeveloperScreen> {
                               : '${preset.toInt()}',
                         ),
                         selected: selected,
+                        selectedColor: clinical.standardModeContainer,
+                        labelStyle: TextStyle(
+                          color: selected
+                              ? clinical.onStandardModeContainer
+                              : scheme.onSurface,
+                          fontWeight:
+                              selected ? FontWeight.w700 : FontWeight.w500,
+                        ),
                         onSelected: (_) {
                           setState(() {
                             _limitController.text = preset.toString();
@@ -286,18 +358,48 @@ class _DeveloperScreenState extends State<DeveloperScreen> {
             ),
           ),
 
-          const SizedBox(height: 24),
+          const SizedBox(height: 28),
 
+          // Single Restore Defaults Button (automatically disabled if already default)
           SizedBox(
             width: double.infinity,
             child: OutlinedButton.icon(
-              onPressed: _confirmRestoreDefaults,
+              onPressed: _isAtDefaults ? null : _confirmRestoreDefaults,
               icon: const Icon(Icons.restore_rounded, size: 20),
-              label: const Text('Restore defaults'),
+              label: Text(
+                _isAtDefaults
+                    ? 'Defaults active'
+                    : 'Restore default settings',
+              ),
             ),
           ),
         ],
       ),
+    );
+  }
+}
+
+class _IconBadge extends StatelessWidget {
+  final IconData icon;
+  final Color iconColor;
+  final Color backgroundColor;
+
+  const _IconBadge({
+    required this.icon,
+    required this.iconColor,
+    required this.backgroundColor,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: 40,
+      height: 40,
+      decoration: BoxDecoration(
+        color: backgroundColor,
+        borderRadius: BorderRadius.circular(11),
+      ),
+      child: Icon(icon, color: iconColor, size: 22),
     );
   }
 }

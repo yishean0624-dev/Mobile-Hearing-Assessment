@@ -12,7 +12,7 @@ class HearingTestApp extends StatelessWidget {
     return ValueListenableBuilder(
       valueListenable: GlobalSettings.language,
       builder: (context, lang, child) => MaterialApp(
-        title: 'Smart Hearing Test',
+        title: 'Auricheck',
         debugShowCheckedModeBanner: false,
         theme: AppTheme.light,
         darkTheme: AppTheme.dark,
