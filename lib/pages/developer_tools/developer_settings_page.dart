@@ -2,8 +2,8 @@ import 'package:flutter/material.dart';
 
 import 'package:mobile_hearing_app/app/theme/app_theme.dart';
 import 'package:mobile_hearing_app/core/services/developer_settings.dart';
-import 'package:mobile_hearing_app/domain/test_mode.dart';
-import 'package:mobile_hearing_app/widgets/developer_settings_widgets.dart';
+import 'package:mobile_hearing_app/domain/assessment_shared/test_mode.dart';
+import 'package:mobile_hearing_app/widgets/developer_tools/developer_settings_widgets.dart';
 
 class DeveloperScreen extends StatefulWidget {
   const DeveloperScreen({super.key});
@@ -105,9 +105,7 @@ class _DeveloperScreenState extends State<DeveloperScreen> {
     final isSimActive = DeveloperSettings.simulation.value;
 
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Developer Settings'),
-      ),
+      appBar: AppBar(title: const Text('Developer Settings')),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(20, 16, 20, 36),
         children: [
@@ -272,8 +270,7 @@ class _DeveloperScreenState extends State<DeveloperScreen> {
                     decoration: InputDecoration(
                       labelText: 'Accepted surrounding-noise limit',
                       suffixText: 'rel. units',
-                      helperText:
-                          'Uncalibrated software level. Default: 45. Quiet duration remains 5 seconds.',
+                      helperText: 'Uncalibrated software level. Default: 45. Quiet duration remains 5 seconds.',
                       helperMaxLines: 3,
                       errorText: _error,
                       prefixIcon: Icon(
@@ -300,8 +297,9 @@ class _DeveloperScreenState extends State<DeveloperScreen> {
                           color: selected
                               ? clinical.onStandardModeContainer
                               : scheme.onSurface,
-                          fontWeight:
-                              selected ? FontWeight.w700 : FontWeight.w500,
+                          fontWeight: selected
+                              ? FontWeight.w700
+                              : FontWeight.w500,
                         ),
                         onSelected: (_) {
                           setState(() {
@@ -367,9 +365,7 @@ class _DeveloperScreenState extends State<DeveloperScreen> {
               onPressed: _isAtDefaults ? null : _confirmRestoreDefaults,
               icon: const Icon(Icons.restore_rounded, size: 20),
               label: Text(
-                _isAtDefaults
-                    ? 'Defaults active'
-                    : 'Restore default settings',
+                _isAtDefaults ? 'Defaults active' : 'Restore default settings',
               ),
             ),
           ),

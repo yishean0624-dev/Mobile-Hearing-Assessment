@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:mobile_hearing_app/core/utils/app_translations.dart';
 
-import 'package:mobile_hearing_app/pages/assessment_report_page.dart';
-import 'package:mobile_hearing_app/widgets/participant_summary.dart';
-import 'package:mobile_hearing_app/widgets/gauge_painter.dart';
+import 'package:mobile_hearing_app/pages/review_results/assessment_report_page.dart';
+import 'package:mobile_hearing_app/widgets/review_results/participant_summary.dart';
+import 'package:mobile_hearing_app/widgets/review_results/gauge_painter.dart';
 
 class ScoreGaugeScreen extends StatelessWidget {
   final Map<String, dynamic> data;

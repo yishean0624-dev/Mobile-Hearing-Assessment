@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:mobile_hearing_app/core/utils/app_translations.dart';
 
-import 'package:mobile_hearing_app/domain/test_mode.dart';
-import 'package:mobile_hearing_app/pages/participant_details_page.dart';
+import 'package:mobile_hearing_app/domain/assessment_shared/test_mode.dart';
+import 'package:mobile_hearing_app/pages/take_assessment/shared/participant_details_page.dart';
 import 'package:mobile_hearing_app/core/services/developer_settings.dart';
 import 'package:mobile_hearing_app/app/theme/app_theme.dart';
 

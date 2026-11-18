@@ -2,10 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import 'package:mobile_hearing_app/core/storage/storage_manager.dart';
-import 'package:mobile_hearing_app/domain/test_mode.dart';
-import 'package:mobile_hearing_app/data/participant_repository.dart';
-import 'package:mobile_hearing_app/domain/participant_profile.dart';
-import 'package:mobile_hearing_app/pages/environment_noise_check_page.dart';
+import 'package:mobile_hearing_app/domain/assessment_shared/test_mode.dart';
+import 'package:mobile_hearing_app/data/participants/participant_repository.dart';
+import 'package:mobile_hearing_app/domain/participants/participant_profile.dart';
+import 'package:mobile_hearing_app/pages/take_assessment/shared/environment_noise_check_page.dart';
 
 class ParticipantDetailsScreen extends StatefulWidget {
   const ParticipantDetailsScreen({

@@ -2,15 +2,15 @@ import 'dart:async';
 import 'dart:math';
 
 import 'package:flutter/material.dart';
-import 'package:mobile_hearing_app/core/audio/assessment_audio.dart';
-import 'package:mobile_hearing_app/core/audio/assessment_assets.dart';
+import 'package:mobile_hearing_app/core/audio/assessment/assessment_audio.dart';
+import 'package:mobile_hearing_app/core/audio/assessment/assessment_assets.dart';
 import 'package:mobile_hearing_app/core/utils/app_translations.dart';
 import 'package:mobile_hearing_app/core/storage/storage_manager.dart';
 
-import 'package:mobile_hearing_app/domain/test_mode.dart';
-import 'package:mobile_hearing_app/domain/gaussian_process.dart';
-import 'package:mobile_hearing_app/pages/assessment_score_page.dart';
-import 'package:mobile_hearing_app/domain/participant_profile.dart';
+import 'package:mobile_hearing_app/domain/assessment_shared/test_mode.dart';
+import 'package:mobile_hearing_app/domain/assessment_shared/gaussian_process.dart';
+import 'package:mobile_hearing_app/pages/review_results/assessment_score_page.dart';
+import 'package:mobile_hearing_app/domain/participants/participant_profile.dart';
 
 class UnifiedAudiometryScreen extends StatefulWidget {
   final TestMode mode;

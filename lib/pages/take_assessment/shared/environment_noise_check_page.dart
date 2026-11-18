@@ -2,14 +2,15 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:permission_handler/permission_handler.dart';
-import 'package:mobile_hearing_app/core/audio/ambient_noise_service.dart';
-import 'package:mobile_hearing_app/core/audio/ambient_microphone.dart';
+import 'package:mobile_hearing_app/core/audio/ambient/ambient_noise_service.dart';
+import 'package:mobile_hearing_app/core/audio/ambient/ambient_microphone.dart';
 
 import 'package:mobile_hearing_app/app/theme/app_theme.dart';
-import 'package:mobile_hearing_app/domain/test_mode.dart';
-import 'package:mobile_hearing_app/domain/participant_profile.dart';
-import 'package:mobile_hearing_app/pages/hearing_test_page.dart';
-import 'package:mobile_hearing_app/widgets/environment_noise_meter.dart';
+import 'package:mobile_hearing_app/domain/assessment_shared/test_mode.dart';
+import 'package:mobile_hearing_app/domain/participants/participant_profile.dart';
+import 'package:mobile_hearing_app/pages/take_assessment/frequency_selectivity_page.dart';
+import 'package:mobile_hearing_app/pages/take_assessment/standard_audiometry_page.dart';
+import 'package:mobile_hearing_app/widgets/take_assessment/shared/environment_noise_meter.dart';
 
 class NoiseCheckScreen extends StatefulWidget {
   final TestMode mode;
@@ -47,6 +48,20 @@ class _NoiseCheckScreenState extends State<NoiseCheckScreen>
       _running = false,
       _complete = false,
       _canRetry = false;
+
+  Widget _assessmentDestination({bool? simulation}) {
+    final useSimulation = simulation ?? widget.simulation;
+    return switch (widget.mode) {
+      TestMode.standard => StandardAudiometryPage(
+        participant: widget.participant,
+        simulation: useSimulation,
+      ),
+      TestMode.fsTest => FrequencySelectivityPage(
+        participant: widget.participant,
+        simulation: useSimulation,
+      ),
+    };
+  }
 
   @override
   void initState() {
@@ -231,12 +246,7 @@ class _NoiseCheckScreenState extends State<NoiseCheckScreen>
           context,
           MaterialPageRoute(
             builder:
-                widget.assessmentBuilder ??
-                (_) => UnifiedAudiometryScreen(
-                  mode: widget.mode,
-                  participant: widget.participant,
-                  simulation: widget.simulation,
-                ),
+                widget.assessmentBuilder ?? (_) => _assessmentDestination(),
           ),
         );
       });
@@ -319,11 +329,7 @@ class _NoiseCheckScreenState extends State<NoiseCheckScreen>
                   Navigator.pushReplacement(
                     context,
                     MaterialPageRoute(
-                      builder: (_) => UnifiedAudiometryScreen(
-                        mode: widget.mode,
-                        participant: widget.participant,
-                        simulation: true,
-                      ),
+                      builder: (_) => _assessmentDestination(simulation: true),
                     ),
                   );
                 },

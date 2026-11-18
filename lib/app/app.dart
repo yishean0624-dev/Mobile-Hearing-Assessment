@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:mobile_hearing_app/core/services/global_settings.dart';
 
-import 'package:mobile_hearing_app/pages/dashboard_page.dart';
+import 'package:mobile_hearing_app/pages/dashboard/dashboard_page.dart';
 import 'package:mobile_hearing_app/app/theme/app_theme.dart';
 
 class HearingTestApp extends StatelessWidget {
