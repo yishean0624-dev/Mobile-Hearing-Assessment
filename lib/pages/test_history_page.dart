@@ -2,8 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:mobile_hearing_app/core/utils/app_translations.dart';
 import 'package:mobile_hearing_app/core/storage/storage_manager.dart';
 
-import 'score_gauge_screen.dart';
-import 'widgets/gauge_painter.dart';
+import 'package:mobile_hearing_app/pages/assessment_score_page.dart';
+import 'package:mobile_hearing_app/widgets/gauge_painter.dart';
 
 class HistoryTab extends StatelessWidget {
   const HistoryTab({super.key});

@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:mobile_hearing_app/core/utils/app_translations.dart';
 
-import 'widgets/audiogram_painter.dart';
-import '../../participants/presentation/widgets/participant_summary.dart';
+import 'package:mobile_hearing_app/widgets/audiogram_painter.dart';
+import 'package:mobile_hearing_app/widgets/participant_summary.dart';
 
 class ClinicalAudiogramScreen extends StatelessWidget {
   final Map<String, dynamic> data;

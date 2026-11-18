@@ -30,10 +30,10 @@ known blockers and verification details are in Notion.
 ## Finding the code
 
 - `lib/main.dart` starts the app; `lib/app/` connects its screens.
-- `lib/features/` groups app code by purpose: `participants`, `assessment`,
-  `pta` (hearing-test logic), and `results`.
-- Within a feature, `presentation` contains screens/widgets, `domain` contains
-  models/calculations, and `data` handles saving/loading where needed.
+- `lib/pages/` contains complete screens, with one clearly named file per page.
+- `lib/widgets/` contains smaller UI pieces, meters, and chart painters.
+- `lib/domain/` contains participant models and hearing-test calculations.
+- `lib/data/` contains participant saving/loading code.
 - `lib/core/` holds shared audio, storage, settings and translations.
 - `test/` groups checks under `app`, `features`, and `core`;
   `support` contains simulated audio/microphones used by those checks.

@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import '../../domain/participant_profile.dart';
+import 'package:mobile_hearing_app/domain/participant_profile.dart';
 
 class ParticipantSummary extends StatelessWidget {
   const ParticipantSummary({super.key, required this.result});

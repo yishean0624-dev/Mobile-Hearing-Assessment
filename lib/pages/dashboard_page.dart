@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:mobile_hearing_app/core/utils/app_translations.dart';
 
-import 'home_tab.dart';
-import '../../results/presentation/history_tab.dart';
-import '../../developer/presentation/developer_screen.dart';
+import 'package:mobile_hearing_app/pages/assessment_selection_page.dart';
+import 'package:mobile_hearing_app/pages/test_history_page.dart';
+import 'package:mobile_hearing_app/pages/developer_settings_page.dart';
 
 class DashboardScreen extends StatefulWidget {
   const DashboardScreen({super.key});

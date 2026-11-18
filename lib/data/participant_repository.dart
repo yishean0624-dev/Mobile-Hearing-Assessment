@@ -2,7 +2,7 @@ import 'dart:convert';
 
 import 'package:shared_preferences/shared_preferences.dart';
 
-import '../domain/participant_profile.dart';
+import 'package:mobile_hearing_app/domain/participant_profile.dart';
 
 /// Device-local profiles, separate from the operator's account/profile settings.
 class ParticipantRepository {

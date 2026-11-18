@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:mobile_hearing_app/core/utils/app_translations.dart';
 
-import '../../pta/domain/test_mode.dart';
-import '../../participants/presentation/participant_details_screen.dart';
-import '../../../core/services/developer_settings.dart';
-import '../../../app/theme/app_theme.dart';
+import 'package:mobile_hearing_app/domain/test_mode.dart';
+import 'package:mobile_hearing_app/pages/participant_details_page.dart';
+import 'package:mobile_hearing_app/core/services/developer_settings.dart';
+import 'package:mobile_hearing_app/app/theme/app_theme.dart';
 
 class HomeTab extends StatelessWidget {
   const HomeTab({super.key});

@@ -7,10 +7,10 @@ import 'package:mobile_hearing_app/core/audio/assessment_assets.dart';
 import 'package:mobile_hearing_app/core/utils/app_translations.dart';
 import 'package:mobile_hearing_app/core/storage/storage_manager.dart';
 
-import '../domain/test_mode.dart';
-import '../domain/gaussian_process.dart';
-import '../../results/presentation/score_gauge_screen.dart';
-import '../../participants/domain/participant_profile.dart';
+import 'package:mobile_hearing_app/domain/test_mode.dart';
+import 'package:mobile_hearing_app/domain/gaussian_process.dart';
+import 'package:mobile_hearing_app/pages/assessment_score_page.dart';
+import 'package:mobile_hearing_app/domain/participant_profile.dart';
 
 class UnifiedAudiometryScreen extends StatefulWidget {
   final TestMode mode;

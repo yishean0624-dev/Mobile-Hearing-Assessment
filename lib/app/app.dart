@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:mobile_hearing_app/core/services/global_settings.dart';
 
-import '../features/assessment/presentation/dashboard_screen.dart';
-import 'theme/app_theme.dart';
+import 'package:mobile_hearing_app/pages/dashboard_page.dart';
+import 'package:mobile_hearing_app/app/theme/app_theme.dart';
 
 class HearingTestApp extends StatelessWidget {
   const HearingTestApp({super.key});
