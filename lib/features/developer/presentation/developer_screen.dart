@@ -131,7 +131,7 @@ class _DeveloperScreenState extends State<DeveloperScreen> {
                   const SizedBox(width: 12),
                   Expanded(
                     child: Text(
-                      'Simulation mode is active. Home assessment cards will launch walkthroughs without recording data.',
+                      'Simulation mode is active. Assessments use the normal screens with Skip buttons and do not save records.',
                       style: theme.textTheme.bodySmall?.copyWith(
                         color: clinical.onSimulationBanner,
                         fontWeight: FontWeight.w600,
@@ -160,7 +160,7 @@ class _DeveloperScreenState extends State<DeveloperScreen> {
                     style: TextStyle(fontWeight: FontWeight.w600),
                   ),
                   subtitle: const Text(
-                    'Assessment cards open an example walkthrough without audio or participant records.',
+                    'Use normal assessment screens with Skip controls. Available audio and microphone checks still work. Records are not saved.',
                   ),
                   value: DeveloperSettings.simulation.value,
                   onChanged: (value) async {

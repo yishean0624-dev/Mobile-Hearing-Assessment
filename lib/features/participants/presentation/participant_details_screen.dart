@@ -13,9 +13,11 @@ class ParticipantDetailsScreen extends StatefulWidget {
     required this.mode,
     this.repository,
     this.nextScreenBuilder,
+    this.simulation = false,
   });
 
   final TestMode mode;
+  final bool simulation;
   final ParticipantRepository? repository;
   final Widget Function(BuildContext, ParticipantProfile)? nextScreenBuilder;
 
@@ -146,7 +148,7 @@ class _ParticipantDetailsScreenState extends State<ParticipantDetailsScreen> {
       _error = null;
     });
     try {
-      await _repository.save(participant);
+      if (!widget.simulation) await _repository.save(participant);
       if (!mounted) return;
       setState(() {
         _profiles = [
@@ -160,7 +162,11 @@ class _ParticipantDetailsScreenState extends State<ParticipantDetailsScreen> {
         MaterialPageRoute(
           builder: (context) =>
               widget.nextScreenBuilder?.call(context, participant) ??
-              NoiseCheckScreen(mode: widget.mode, participant: participant),
+              NoiseCheckScreen(
+                mode: widget.mode,
+                participant: participant,
+                simulation: widget.simulation,
+              ),
         ),
       );
     } catch (_) {
@@ -185,7 +191,22 @@ class _ParticipantDetailsScreenState extends State<ParticipantDetailsScreen> {
         ? 'Standard Audiometry'
         : 'FS Test Battery';
     return Scaffold(
-      appBar: AppBar(title: const Text('Participant details')),
+      appBar: AppBar(
+        title: const Text('Participant details'),
+        actions: [
+          if (widget.simulation)
+            TextButton(
+              onPressed: () => Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) =>
+                      NoiseCheckScreen(mode: widget.mode, simulation: true),
+                ),
+              ),
+              child: const Text('Skip'),
+            ),
+        ],
+      ),
       body: SafeArea(
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(24),
@@ -194,6 +215,8 @@ class _ParticipantDetailsScreenState extends State<ParticipantDetailsScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
+                if (widget.simulation)
+                  const Text('Simulation — details will not be saved.'),
                 Text(modeName, style: Theme.of(context).textTheme.titleLarge),
                 const SizedBox(height: 8),
                 const Text(

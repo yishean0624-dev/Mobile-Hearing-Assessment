@@ -44,6 +44,8 @@ class ClinicalAudiogramScreen extends StatelessWidget {
         padding: const EdgeInsets.all(16),
         child: Column(
           children: [
+            if (data['simulation'] == true)
+              const Text('Simulation — example data. Not saved to history.'),
             ParticipantSummary(result: data),
             const Padding(
               padding: EdgeInsets.all(12),

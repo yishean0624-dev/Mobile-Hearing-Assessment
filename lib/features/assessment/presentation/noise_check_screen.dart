@@ -8,9 +8,11 @@ import 'package:mobile_hearing_app/core/audio/ambient_microphone.dart';
 import '../../pta/domain/test_mode.dart';
 import '../../participants/domain/participant_profile.dart';
 import '../../pta/presentation/unified_audiometry_screen.dart';
+import 'widgets/environment_noise_meter.dart';
 
 class NoiseCheckScreen extends StatefulWidget {
   final TestMode mode;
+  final bool simulation;
   final ParticipantProfile? participant;
   final AmbientNoiseService? noiseService;
   final WidgetBuilder? assessmentBuilder;
@@ -20,6 +22,7 @@ class NoiseCheckScreen extends StatefulWidget {
     this.participant,
     this.noiseService,
     this.assessmentBuilder,
+    this.simulation = false,
   });
   @override
   State<NoiseCheckScreen> createState() => _NoiseCheckScreenState();
@@ -31,11 +34,9 @@ class _NoiseCheckScreenState extends State<NoiseCheckScreen>
   double? _db;
   double _progress = 0;
   String _message = 'Requesting microphone access...';
-  AmbientInputDevice? _activeInput, _preferredInput;
+  AmbientInputDevice? _preferredInput;
   AmbientInputDevice? _phoneInput;
-  String? _inputNotice;
   bool _switchingToPhone = false;
-  bool _choosingInput = false;
   bool _hasInputPacket = false;
   Timer? _tick, _navigation;
   int _ticksWithoutReading = 0, _generation = 0;
@@ -64,7 +65,6 @@ class _NoiseCheckScreenState extends State<NoiseCheckScreen>
       _complete = false;
       _progress = 0;
       _db = null;
-      _activeInput = null;
       _canRetry = true;
       _message = message;
     });
@@ -100,7 +100,6 @@ class _NoiseCheckScreenState extends State<NoiseCheckScreen>
       _complete = false;
       _canRetry = false;
       _db = null;
-      _activeInput = null;
       _progress = 0;
       _ticksWithoutReading = 0;
       _hasInputPacket = false;
@@ -115,17 +114,14 @@ class _NoiseCheckScreenState extends State<NoiseCheckScreen>
             .firstOrNull;
         if (_phoneInput == null) {
           _fail(
-            'No phone microphone is available. Connect a microphone and choose an input.',
+            'No phone microphone is available. Check microphone access and retry.',
           );
           return;
         }
         _preferredInput = _phoneInput;
-        _inputNotice = 'Using the phone microphone for room noise. Earphones can stay connected for playback.';
       } catch (_) {
         if (mounted && generation == _generation) {
-          _fail(
-            'Unable to find the phone microphone. Retry or choose an input.',
-          );
+          _fail('Unable to find the phone microphone. Please retry.');
         }
         return;
       }
@@ -146,7 +142,6 @@ class _NoiseCheckScreenState extends State<NoiseCheckScreen>
       onInputChanged: (device) {
         if (!mounted || generation != _generation || _complete) return;
         setState(() {
-          _activeInput = device;
           _progress = 0;
         });
       },
@@ -237,6 +232,7 @@ class _NoiseCheckScreenState extends State<NoiseCheckScreen>
                 (_) => UnifiedAudiometryScreen(
                   mode: widget.mode,
                   participant: widget.participant,
+                  simulation: widget.simulation,
                 ),
           ),
         );
@@ -263,8 +259,7 @@ class _NoiseCheckScreenState extends State<NoiseCheckScreen>
       await _noise.stopListening();
       if (!mounted || generation != _generation) return;
       _preferredInput = _phoneInput;
-      _inputNotice =
-          '$reason Switched to the phone microphone and restarted the check. Earphones remain connected.';
+
       await _start();
     } catch (_) {
       if (mounted && generation == _generation) {
@@ -272,94 +267,6 @@ class _NoiseCheckScreenState extends State<NoiseCheckScreen>
       }
     } finally {
       _switchingToPhone = false;
-    }
-  }
-
-  Future<void> _changeInput() async {
-    if (_choosingInput) return;
-    final previousActiveId = _activeInput?.id;
-    _fail('Noise check paused while choosing a microphone.');
-    setState(() => _choosingInput = true);
-    try {
-      await _noise.stopListening();
-      final devices = await _noise.inputs();
-      if (!mounted) return;
-      final choice = await showModalBottomSheet<String>(
-        context: context,
-        showDragHandle: true,
-        isScrollControlled: true,
-        builder: (sheetContext) => SafeArea(
-          child: SizedBox(
-            height: MediaQuery.sizeOf(sheetContext).height * 0.65,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(24, 0, 24, 12),
-                  child: Text(
-                    'Microphone input',
-                    style: Theme.of(sheetContext).textTheme.titleLarge,
-                  ),
-                ),
-                const Padding(
-                  padding: EdgeInsets.symmetric(horizontal: 24),
-                  child: Text(
-                    'Choose a device to use its microphone. The quiet check restarts after a change. Bluetooth may take up to 10 seconds to connect.',
-                  ),
-                ),
-                Expanded(
-                  child: ListView(
-                    children: [
-                      if (devices.isEmpty)
-                        const ListTile(
-                          title: Text(
-                            'No microphone devices available. Reconnect the device and retry.',
-                          ),
-                        ),
-                      for (final device in devices)
-                        ListTile(
-                          leading: Icon(
-                            device.kind.startsWith('Phone')
-                                ? Icons.phone_android
-                                : Icons.headset_mic,
-                          ),
-                          title: Text(device.name),
-                          subtitle: Text(device.kind),
-                          trailing:
-                              (_preferredInput?.id ?? previousActiveId) ==
-                                  device.id
-                              ? const Icon(Icons.check)
-                              : null,
-                          onTap: () => Navigator.pop(sheetContext, device.id),
-                        ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      );
-      if (!mounted) return;
-      if (choice != null) {
-        _preferredInput = devices.firstWhere((device) => device.id == choice);
-        _phoneInput = devices
-            .where((device) => device.kind.startsWith('Phone'))
-            .firstOrNull;
-        _inputNotice = _preferredInput!.kind.startsWith('Phone')
-            ? 'Using the phone microphone for room noise. Earphones can stay connected for playback.'
-            : 'If this microphone filters room sound, the check will switch to the phone microphone.';
-      }
-      // Dismissal keeps the previous preference and leaves an explicit retry.
-      if (choice != null) await _start();
-    } catch (_) {
-      if (mounted) {
-        _fail(
-          'Unable to select the microphone. Check connected devices and retry.',
-        );
-      }
-    } finally {
-      if (mounted) setState(() => _choosingInput = false);
     }
   }
 
@@ -387,7 +294,36 @@ class _NoiseCheckScreenState extends State<NoiseCheckScreen>
   Widget build(BuildContext context) {
     final loud = _db != null && _db! > AmbientNoiseService.maxAcceptableNoiseDb;
     return Scaffold(
-      appBar: AppBar(title: const Text('Ambient noise check')),
+      appBar: AppBar(
+        title: Text(
+          widget.simulation
+              ? 'Ambient noise check — Simulation'
+              : 'Ambient noise check',
+        ),
+        actions: [
+          if (widget.simulation)
+            TextButton(
+              onPressed: () async {
+                ++_generation;
+                _tick?.cancel();
+                _navigation?.cancel();
+                await _noise.stopListening();
+                if (!context.mounted) return;
+                Navigator.pushReplacement(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => UnifiedAudiometryScreen(
+                      mode: widget.mode,
+                      participant: widget.participant,
+                      simulation: true,
+                    ),
+                  ),
+                );
+              },
+              child: const Text('Skip'),
+            ),
+        ],
+      ),
       backgroundColor: loud ? Colors.red.shade50 : Colors.white,
       body: Center(
         child: SingleChildScrollView(
@@ -395,70 +331,18 @@ class _NoiseCheckScreenState extends State<NoiseCheckScreen>
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              const Icon(Icons.mic, size: 80, color: Colors.blue),
-              if (_inputNotice != null)
-                Padding(
-                  padding: const EdgeInsets.only(top: 16),
-                  child: Text(_inputNotice!, textAlign: TextAlign.center),
-                ),
+              EnvironmentNoiseMeter(
+                reading: _db,
+                limit: AmbientNoiseService.maxAcceptableNoiseDb,
+                progress: _progress,
+                message: _message,
+                complete: _complete,
+              ),
               const SizedBox(height: 16),
-              Card.filled(
-                child: ListTile(
-                  leading: const Icon(Icons.mic_none),
-                  title: Text(
-                    _activeInput?.name ??
-                        (_noise.supportsInputSelection
-                            ? (_starting || _running
-                                  ? 'Connecting microphone...'
-                                  : 'Microphone not active')
-                            : 'System-selected microphone'),
-                  ),
-                  subtitle: Text(
-                    _activeInput?.kind ??
-                        (_noise.supportsInputSelection
-                            ? 'Input is confirmed when recording starts (up to 10 seconds).'
-                            : 'This platform does not report the active input.'),
-                  ),
-                ),
-              ),
-              if (_preferredInput != null &&
-                  _activeInput?.id != _preferredInput?.id)
-                Text(
-                  'Requested: ${_preferredInput!.kind} · ${_preferredInput!.name}',
-                  textAlign: TextAlign.center,
-                ),
-              if (_noise.supportsInputSelection)
-                TextButton.icon(
-                  onPressed: _starting || _complete || _choosingInput
-                      ? null
-                      : _changeInput,
-                  icon: const Icon(Icons.swap_horiz),
-                  label: Text(
-                    _choosingInput
-                        ? 'Choosing microphone...'
-                        : 'Change microphone',
-                  ),
-                ),
-              const SizedBox(height: 30),
-              Text(
-                _db == null ? '— dB' : '${_db!.toStringAsFixed(1)} dB',
-                style: TextStyle(
-                  fontSize: 48,
-                  color: loud ? Colors.red : Colors.blue,
-                ),
-              ),
-              Text(_message, textAlign: TextAlign.center),
-              const SizedBox(height: 24),
-              LinearProgressIndicator(value: _progress, minHeight: 20),
-              const SizedBox(height: 16),
-              const Text(
-                'Microphone levels are uncalibrated. Passing this check does not establish clinical test conditions.',
-                textAlign: TextAlign.center,
-              ),
               if (_canRetry) ...[
                 const SizedBox(height: 20),
                 ElevatedButton(
-                  onPressed: _choosingInput ? null : _start,
+                  onPressed: _start,
                   child: const Text('Retry noise check'),
                 ),
                 TextButton(

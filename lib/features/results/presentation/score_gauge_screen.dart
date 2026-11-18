@@ -46,6 +46,8 @@ class ScoreGaugeScreen extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.center,
             children: [
+              if (data['simulation'] == true)
+                const Text('Simulation — example data. Not saved to history.'),
               const SizedBox(height: 20),
               const Text(
                 'Research prototype. Uncalibrated output; this score is not a diagnosis.',

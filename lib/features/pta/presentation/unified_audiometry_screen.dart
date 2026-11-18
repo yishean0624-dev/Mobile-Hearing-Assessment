@@ -14,6 +14,7 @@ import '../../participants/domain/participant_profile.dart';
 
 class UnifiedAudiometryScreen extends StatefulWidget {
   final TestMode mode;
+  final bool simulation;
   final ParticipantProfile? participant;
   final AssessmentAudio? audio;
   final Future<List<String>> Function(TestMode)? checkAssets;
@@ -23,6 +24,7 @@ class UnifiedAudiometryScreen extends StatefulWidget {
     this.participant,
     this.audio,
     this.checkAssets,
+    this.simulation = false,
   });
   @override
   State<UnifiedAudiometryScreen> createState() =>
@@ -508,6 +510,7 @@ class _UnifiedAudiometryScreenState extends State<UnifiedAudiometryScreen>
     String typeStr = widget.mode == TestMode.standard ? 'standard' : 'fs_test';
 
     final res = {
+      if (widget.simulation) 'simulation': true,
       if (widget.participant != null)
         'participant': widget.participant!.toJson(),
       'type': typeStr,
@@ -522,7 +525,7 @@ class _UnifiedAudiometryScreenState extends State<UnifiedAudiometryScreen>
       'nb_right': baselineNbR,
     };
 
-    await StorageManager.addTestResult(res);
+    if (!widget.simulation) await StorageManager.addTestResult(res);
     if (!mounted) return;
     Navigator.pushReplacement(
       context,
@@ -564,6 +567,24 @@ class _UnifiedAudiometryScreenState extends State<UnifiedAudiometryScreen>
     return Scaffold(
       backgroundColor: Colors.white,
       appBar: AppBar(
+        actions: [
+          if (widget.simulation)
+            TextButton(
+              onPressed: () {
+                _stop();
+                if (isPracticeMode) {
+                  setState(() => isPracticeMode = false);
+                  return;
+                }
+                final target = left ? resL : resR;
+                for (final frequency in pool) {
+                  target[frequency.toInt().toString()] = left ? 0.3 : 0.4;
+                }
+                left ? _switch() : _finish();
+              },
+              child: const Text('Skip'),
+            ),
+        ],
         title: Text(
           title,
           style: TextStyle(
@@ -582,6 +603,10 @@ class _UnifiedAudiometryScreenState extends State<UnifiedAudiometryScreen>
       ),
       body: Column(
         children: [
+          if (widget.simulation)
+            const Text(
+              'Simulation — Skip fills example values. Results are not saved to history.',
+            ),
           const Padding(
             padding: EdgeInsets.all(12),
             child: Text(
@@ -612,7 +637,7 @@ class _UnifiedAudiometryScreenState extends State<UnifiedAudiometryScreen>
           Expanded(
             child: isPracticeMode
                 ? SingleChildScrollView(child: _buildPracticeUI())
-                : _buildTestUI(),
+                : SingleChildScrollView(child: _buildTestUI()),
           ),
         ],
       ),
@@ -782,7 +807,7 @@ class _UnifiedAudiometryScreenState extends State<UnifiedAudiometryScreen>
             backgroundColor: Colors.grey.shade100,
             color: tCol,
           ),
-          const Spacer(),
+          const SizedBox(height: 24),
           if (widget.mode == TestMode.fsTest)
             Container(
               margin: const EdgeInsets.only(bottom: 20),
@@ -853,7 +878,7 @@ class _UnifiedAudiometryScreenState extends State<UnifiedAudiometryScreen>
             style: TextStyle(color: Colors.grey.shade600, fontSize: 16),
           ),
           const SizedBox(height: 5),
-          const Spacer(),
+          const SizedBox(height: 24),
           Text(
             t('can_you_hear'),
             style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),

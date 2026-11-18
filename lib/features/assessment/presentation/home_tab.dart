@@ -4,7 +4,6 @@ import 'package:mobile_hearing_app/core/utils/app_translations.dart';
 import '../../pta/domain/test_mode.dart';
 import '../../participants/presentation/participant_details_screen.dart';
 import '../../../core/services/developer_settings.dart';
-import '../../developer/presentation/developer_screen.dart';
 import '../../../app/theme/app_theme.dart';
 
 class HomeTab extends StatelessWidget {
@@ -129,9 +128,10 @@ class HomeTab extends StatelessWidget {
       onTap: () => Navigator.push(
         context,
         MaterialPageRoute(
-          builder: (context) => DeveloperSettings.simulation.value
-              ? SimulationScreen(mode: mode)
-              : ParticipantDetailsScreen(mode: mode),
+          builder: (context) => ParticipantDetailsScreen(
+            mode: mode,
+            simulation: DeveloperSettings.simulation.value,
+          ),
         ),
       ),
       child: Container(
