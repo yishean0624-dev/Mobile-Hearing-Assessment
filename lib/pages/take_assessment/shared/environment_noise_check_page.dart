@@ -8,7 +8,7 @@ import 'package:mobile_hearing_app/core/audio/ambient/ambient_microphone.dart';
 import 'package:mobile_hearing_app/app/theme/app_theme.dart';
 import 'package:mobile_hearing_app/domain/assessment_shared/test_mode.dart';
 import 'package:mobile_hearing_app/domain/participants/participant_profile.dart';
-import 'package:mobile_hearing_app/pages/take_assessment/frequency_selectivity_page.dart';
+import 'package:mobile_hearing_app/pages/take_assessment/fs_test_battery.dart';
 import 'package:mobile_hearing_app/pages/take_assessment/standard_audiometry_page.dart';
 import 'package:mobile_hearing_app/widgets/take_assessment/shared/environment_noise_meter.dart';
 

@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:mobile_hearing_app/app/theme/app_theme.dart';
 
 class EnvironmentNoiseMeter extends StatelessWidget {
   final double? reading;
@@ -24,11 +25,13 @@ class EnvironmentNoiseMeter extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
+    final clinical =
+        theme.extension<ClinicalPalette>() ?? ClinicalPalette.light;
 
     final hasReading = reading != null;
     final isLoud = hasReading && reading! > limit;
 
-    const safeColor = Color(0xFF0D9488); // Crisp clinical teal-green
+    final safeColor = clinical.standardMode; // Sky-Azure Blue from logo
     final loudColor = scheme.error;
     final activeColor = complete
         ? safeColor
@@ -59,7 +62,7 @@ class EnvironmentNoiseMeter extends StatelessWidget {
               duration: const Duration(milliseconds: 220),
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
               decoration: BoxDecoration(
-                color: activeColor.withValues(alpha: 0.10),
+                color: activeColor.withValues(alpha: 0.12),
                 borderRadius: BorderRadius.circular(99),
               ),
               child: Row(
@@ -105,12 +108,13 @@ class EnvironmentNoiseMeter extends StatelessWidget {
                       value: hasReading ? animatedValue : null,
                       limit: limit,
                       maxScale: _maxScale,
-                      safeColor: safeColor,
+                      safeStartColor: clinical.fsMode, // Logo Lavender
+                      safeEndColor: clinical.standardMode, // Logo Sky Blue
                       loudColor: loudColor,
                       activeColor: activeColor,
+                      isLoud: isLoud,
                       needleBodyColor: scheme.onSurface,
                       hubFillColor: scheme.surfaceContainerLowest,
-                      trackColor: scheme.surfaceContainerHighest,
                       tickColor: scheme.outlineVariant,
                       textColor: scheme.onSurfaceVariant,
                     ),
@@ -119,38 +123,25 @@ class EnvironmentNoiseMeter extends StatelessWidget {
               ),
             ),
 
-            // Digital Readout Pill (Cleanly below the needle pivot — zero overlap)
+            // Clean Single-Number Readout Pill
             Container(
-              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
+              constraints: const BoxConstraints(minWidth: 88),
+              padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 8),
               decoration: BoxDecoration(
                 color: scheme.surfaceContainerLow,
                 borderRadius: BorderRadius.circular(14),
                 border: Border.all(
-                  color: scheme.outlineVariant.withValues(alpha: 0.5),
+                  color: scheme.outlineVariant.withValues(alpha: 0.6),
                 ),
               ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.baseline,
-                textBaseline: TextBaseline.alphabetic,
-                children: [
-                  Text(
-                    hasReading ? reading!.toStringAsFixed(0) : '--',
-                    style: theme.textTheme.headlineMedium?.copyWith(
-                      fontWeight: FontWeight.w800,
-                      color: hasReading ? activeColor : scheme.onSurfaceVariant,
-                      fontFeatures: const [FontFeature.tabularFigures()],
-                    ),
-                  ),
-                  const SizedBox(width: 6),
-                  Text(
-                    '/ ${limit.toStringAsFixed(0)} max level',
-                    style: theme.textTheme.labelMedium?.copyWith(
-                      color: scheme.onSurfaceVariant,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                ],
+              child: Text(
+                hasReading ? reading!.toStringAsFixed(0) : '--',
+                textAlign: TextAlign.center,
+                style: theme.textTheme.headlineMedium?.copyWith(
+                  fontWeight: FontWeight.w800,
+                  color: hasReading ? activeColor : scheme.onSurfaceVariant,
+                  fontFeatures: const [FontFeature.tabularFigures()],
+                ),
               ),
             ),
 
@@ -219,12 +210,13 @@ class _PrecisionGaugePainter extends CustomPainter {
   final double? value;
   final double limit;
   final double maxScale;
-  final Color safeColor;
+  final Color safeStartColor;
+  final Color safeEndColor;
   final Color loudColor;
   final Color activeColor;
+  final bool isLoud;
   final Color needleBodyColor;
   final Color hubFillColor;
-  final Color trackColor;
   final Color tickColor;
   final Color textColor;
 
@@ -232,12 +224,13 @@ class _PrecisionGaugePainter extends CustomPainter {
     required this.value,
     required this.limit,
     required this.maxScale,
-    required this.safeColor,
+    required this.safeStartColor,
+    required this.safeEndColor,
     required this.loudColor,
     required this.activeColor,
+    required this.isLoud,
     required this.needleBodyColor,
     required this.hubFillColor,
-    required this.trackColor,
     required this.tickColor,
     required this.textColor,
   });
@@ -257,14 +250,14 @@ class _PrecisionGaugePainter extends CustomPainter {
     final safeSweep = _sweepAngle * limitRatio;
     final loudSweep = _sweepAngle * (1.0 - limitRatio);
 
-    // 1. Subtle Safe & Loud Zone Track
+    // 1. Subtle Safe (Logo-tinted) & Loud Zone Track
     canvas.drawArc(
       rect,
       _startAngle,
       safeSweep,
       false,
       Paint()
-        ..color = safeColor.withValues(alpha: 0.16)
+        ..color = safeEndColor.withValues(alpha: 0.16)
         ..style = PaintingStyle.stroke
         ..strokeWidth = arcWidth
         ..strokeCap = StrokeCap.butt,
@@ -282,19 +275,30 @@ class _PrecisionGaugePainter extends CustomPainter {
         ..strokeCap = StrokeCap.butt,
     );
 
-    // 2. Active Illuminated Arc up to current reading
+    // 2. Active Illuminated Arc (Lavender -> Sky Blue gradient when safe, Red when loud)
     if (value != null && value! > 0) {
       final valueRatio = (value! / maxScale).clamp(0.0, 1.0);
+      final activePaint = Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = arcWidth
+        ..strokeCap = StrokeCap.butt;
+
+      if (isLoud) {
+        activePaint.color = loudColor;
+      } else {
+        activePaint.shader = LinearGradient(
+          begin: Alignment.centerLeft,
+          end: Alignment.centerRight,
+          colors: [safeStartColor, safeEndColor],
+        ).createShader(rect);
+      }
+
       canvas.drawArc(
         rect,
         _startAngle,
         _sweepAngle * valueRatio,
         false,
-        Paint()
-          ..color = activeColor
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = arcWidth
-          ..strokeCap = StrokeCap.butt,
+        activePaint,
       );
     }
 
@@ -408,7 +412,6 @@ class _PrecisionGaugePainter extends CustomPainter {
       ..lineTo(rightBase.dx, rightBase.dy)
       ..close();
 
-    // Soft shadow under needle
     canvas.drawShadow(
       needlePath,
       Colors.black.withValues(alpha: 0.35),
@@ -441,6 +444,7 @@ class _PrecisionGaugePainter extends CustomPainter {
   bool shouldRepaint(covariant _PrecisionGaugePainter oldDelegate) {
     return oldDelegate.value != value ||
         oldDelegate.limit != limit ||
-        oldDelegate.activeColor != activeColor;
+        oldDelegate.activeColor != activeColor ||
+        oldDelegate.isLoud != isLoud;
   }
 }
