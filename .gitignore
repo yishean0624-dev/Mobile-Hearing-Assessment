@@ -70,3 +70,4 @@ key.properties
 *.sqlite3
 /participant-data/
 /research-private/
+Example.txt
