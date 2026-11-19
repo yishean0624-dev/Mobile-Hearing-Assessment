@@ -24,15 +24,10 @@ class AssessmentSelectionPage extends StatelessWidget {
       animation: Listenable.merge([
         DeveloperSettings.showFs,
         DeveloperSettings.simulation,
-        AssessmentSession.participant,
       ]),
       builder: (context, _) {
-        final participant = AssessmentSession.participant.value;
         final isSimulation = AssessmentSession.simulation;
         final showFs = DeveloperSettings.showFs.value;
-        final displayName = (participant?.name.trim().isNotEmpty ?? false)
-            ? participant!.name.trim()
-            : 'there';
 
         return Scaffold(
           backgroundColor: scheme.surface,
@@ -93,129 +88,6 @@ class AssessmentSelectionPage extends StatelessWidget {
                         const SizedBox(height: 16),
                       ],
 
-                      // Participant Welcome Card
-                      AccentCard(
-                        padding: const EdgeInsets.all(22),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Row(
-                              children: [
-                                Container(
-                                  padding: const EdgeInsets.all(2),
-                                  decoration: BoxDecoration(
-                                    gradient: palette.brandGradient,
-                                    borderRadius: BorderRadius.circular(16),
-                                  ),
-                                  child: ClipRRect(
-                                    borderRadius: BorderRadius.circular(14),
-                                    child: Image.asset(
-                                      'assets/images/auricheck_logo.png',
-                                      width: 44,
-                                      height: 44,
-                                      fit: BoxFit.cover,
-                                      semanticLabel: 'Auricheck logo',
-                                    ),
-                                  ),
-                                ),
-                                const SizedBox(width: 12),
-                                Expanded(
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      Text(
-                                        'AURICHECK',
-                                        style: theme.textTheme.labelSmall
-                                            ?.copyWith(
-                                              color: scheme.primary,
-                                              fontWeight: FontWeight.w800,
-                                              letterSpacing: 1.2,
-                                            ),
-                                      ),
-                                      const SizedBox(height: 2),
-                                      Text(
-                                        'Clinical Hearing Suite',
-                                        style: theme.textTheme.bodySmall
-                                            ?.copyWith(
-                                              color: scheme.onSurfaceVariant,
-                                              fontWeight: FontWeight.w500,
-                                            ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                                if (participant != null)
-                                  StatusTag(
-                                    label: 'Ready',
-                                    icon: Icons.verified_rounded,
-                                    bg: palette.standardModeContainer,
-                                    fg: palette.onStandardModeContainer,
-                                  ),
-                              ],
-                            ),
-
-                            Padding(
-                              padding: const EdgeInsets.symmetric(vertical: 16),
-                              child: Divider(
-                                height: 1,
-                                color: scheme.outlineVariant.withValues(
-                                  alpha: 0.55,
-                                ),
-                              ),
-                            ),
-
-                            Text(
-                              'Hello,',
-                              style: theme.textTheme.bodyMedium?.copyWith(
-                                color: scheme.onSurfaceVariant,
-                                fontWeight: FontWeight.w500,
-                              ),
-                            ),
-                            const SizedBox(height: 2),
-                            Text(
-                              displayName,
-                              maxLines: 3,
-                              overflow: TextOverflow.fade,
-                              style: theme.textTheme.headlineSmall?.copyWith(
-                                fontWeight: FontWeight.w800,
-                                letterSpacing: -0.4,
-                                height: 1.2,
-                                color: scheme.onSurface,
-                              ),
-                            ),
-                            if (participant != null) ...[
-                              const SizedBox(height: 12),
-                              Wrap(
-                                spacing: 8,
-                                runSpacing: 6,
-                                children: [
-                                  _MetaTag(
-                                    icon: Icons.person_outline_rounded,
-                                    label: participant.gender.label,
-                                  ),
-                                  _MetaTag(
-                                    icon: Icons.cake_outlined,
-                                    label: 'Age ${participant.age}',
-                                  ),
-                                ],
-                              ),
-                            ],
-                          ],
-                        ),
-                      ),
-
-                      const SizedBox(height: 28),
-
-                      // Category 1: Available Assessments
-                      SectionHeader(
-                        title: showFs
-                            ? 'AVAILABLE ASSESSMENTS'
-                            : 'YOUR ASSESSMENTS',
-                        accentColor: palette.standardMode,
-                      ),
-                      const SizedBox(height: 12),
-
                       _AssessmentOptionCard(
                         title: 'Standard Audiometry',
                         subtitle: 'Pure-tone hearing threshold screening in a quiet environment',
@@ -223,10 +95,6 @@ class AssessmentSelectionPage extends StatelessWidget {
                         accentGradient: palette.brandGradient,
                         iconBg: palette.standardModeContainer,
                         iconColor: palette.standardMode,
-                        badgeLabel: 'Available',
-                        badgeBg: palette.standardModeContainer,
-                        badgeFg: palette.onStandardModeContainer,
-                        badgeIcon: Icons.play_circle_outline_rounded,
                         mode: TestMode.standard,
                         onTap: () => Navigator.push(
                           context,
@@ -313,41 +181,6 @@ class AssessmentSelectionPage extends StatelessWidget {
   }
 }
 
-class _MetaTag extends StatelessWidget {
-  const _MetaTag({required this.icon, required this.label});
-
-  final IconData icon;
-  final String label;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-      decoration: BoxDecoration(
-        color: scheme.surfaceContainerLow,
-        borderRadius: BorderRadius.circular(10),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icon, size: 14, color: scheme.onSurfaceVariant),
-          const SizedBox(width: 5),
-          Text(
-            label,
-            style: theme.textTheme.labelMedium?.copyWith(
-              color: scheme.onSurfaceVariant,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
 class _AssessmentOptionCard extends StatelessWidget {
   const _AssessmentOptionCard({
     required this.title,
@@ -356,11 +189,11 @@ class _AssessmentOptionCard extends StatelessWidget {
     required this.accentGradient,
     required this.iconBg,
     required this.iconColor,
-    required this.badgeLabel,
-    required this.badgeBg,
-    required this.badgeFg,
     required this.mode,
     required this.onTap,
+    this.badgeLabel,
+    this.badgeBg,
+    this.badgeFg,
     this.badgeIcon,
     this.isUpcoming = false,
   });
@@ -371,9 +204,9 @@ class _AssessmentOptionCard extends StatelessWidget {
   final LinearGradient accentGradient;
   final Color iconBg;
   final Color iconColor;
-  final String badgeLabel;
-  final Color badgeBg;
-  final Color badgeFg;
+  final String? badgeLabel;
+  final Color? badgeBg;
+  final Color? badgeFg;
   final IconData? badgeIcon;
   final TestMode mode;
   final bool isUpcoming;
@@ -384,81 +217,94 @@ class _AssessmentOptionCard extends StatelessWidget {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
 
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        borderRadius: BorderRadius.circular(22),
-        onTap: onTap,
-        child: AccentCard(
-          accentGradient: accentGradient,
-          padding: const EdgeInsets.all(18),
-          child: Row(
+    return AccentCard(
+      accentGradient: accentGradient,
+      padding: const EdgeInsets.all(20),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Container(
-                width: 54,
-                height: 54,
+                width: 56,
+                height: 56,
                 decoration: BoxDecoration(
                   color: iconBg,
                   borderRadius: BorderRadius.circular(16),
-                  border: Border.all(color: iconColor.withValues(alpha: 0.16)),
+                  border: Border.all(color: iconColor.withValues(alpha: 0.18)),
                 ),
-                child: Icon(icon, color: iconColor, size: 26),
+                child: Icon(icon, color: iconColor, size: 28),
               ),
               const SizedBox(width: 16),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    StatusTag(
-                      label: badgeLabel,
-                      bg: badgeBg,
-                      fg: badgeFg,
-                      icon: badgeIcon,
-                    ),
-                    const SizedBox(height: 8),
+                    if (badgeLabel != null) ...[
+                      StatusTag(
+                        label: badgeLabel!,
+                        bg: badgeBg ?? scheme.surfaceContainerHigh,
+                        fg: badgeFg ?? scheme.onSurfaceVariant,
+                        icon: badgeIcon,
+                      ),
+                      const SizedBox(height: 8),
+                    ],
                     Text(
                       title,
                       style: theme.textTheme.titleMedium?.copyWith(
                         color: scheme.onSurface,
-                        fontSize: 17.5,
+                        fontSize: 18,
                         fontWeight: FontWeight.w800,
-                        letterSpacing: -0.2,
+                        letterSpacing: -0.25,
                       ),
                     ),
-                    const SizedBox(height: 4),
+                    const SizedBox(height: 5),
                     Text(
                       subtitle,
                       style: theme.textTheme.bodySmall?.copyWith(
                         color: scheme.onSurfaceVariant,
                         fontWeight: FontWeight.w500,
-                        height: 1.38,
+                        height: 1.4,
                       ),
                     ),
                   ],
                 ),
               ),
-              const SizedBox(width: 10),
-              Container(
-                width: 34,
-                height: 34,
-                decoration: BoxDecoration(
-                  color: scheme.surfaceContainerLow,
-                  shape: BoxShape.circle,
-                  border: Border.all(
-                    color: scheme.outlineVariant.withValues(alpha: 0.6),
-                  ),
-                ),
-                child: Icon(
-                  isUpcoming
-                      ? Icons.info_outline_rounded
-                      : Icons.arrow_forward_rounded,
-                  color: isUpcoming ? iconColor : scheme.onSurface,
-                  size: 17,
-                ),
-              ),
             ],
           ),
-        ),
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 16),
+            child: Divider(
+              height: 1,
+              color: scheme.outlineVariant.withValues(alpha: 0.55),
+            ),
+          ),
+          if (isUpcoming)
+            OutlinedButton.icon(
+              onPressed: onTap,
+              style: OutlinedButton.styleFrom(
+                minimumSize: const Size.fromHeight(48),
+                foregroundColor: iconColor,
+                side: BorderSide(color: iconColor.withValues(alpha: 0.45)),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(14),
+                ),
+              ),
+              icon: const Icon(Icons.info_outline_rounded, size: 18),
+              label: const Text(
+                'View Details',
+                style: TextStyle(fontWeight: FontWeight.w700),
+              ),
+            )
+          else
+            GradientActionButton(
+              enabled: true,
+              label: 'Start Assessment',
+              icon: Icons.play_arrow_rounded,
+              onPressed: onTap,
+            ),
+        ],
       ),
     );
   }

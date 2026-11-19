@@ -4,6 +4,7 @@
     {
       "name": "Flutter: Run and Debug",
       "type": "dart",
+      "console": "terminal",
       "request": "launch",
       "program": "lib/main.dart",
       "flutterMode": "debug"

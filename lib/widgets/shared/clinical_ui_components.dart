@@ -59,9 +59,12 @@ class SectionHeader extends StatelessWidget {
     return Row(
       children: [
         Container(
-          width: 8,
-          height: 8,
-          decoration: BoxDecoration(color: accentColor, shape: BoxShape.circle),
+          width: 3.5,
+          height: 14,
+          decoration: BoxDecoration(
+            color: accentColor,
+            borderRadius: BorderRadius.circular(2),
+          ),
         ),
         const SizedBox(width: 8),
         Text(
