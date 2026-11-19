@@ -18,8 +18,10 @@ migrate_working_dir/
 *.iws
 .idea/
 
-# Local editor configuration
-/.vscode/
+# Share Flutter launch/tasks while keeping personal editor settings local.
+/.vscode/*
+!/.vscode/launch.json
+!/.vscode/tasks.json
 
 # Flutter/Dart/Pub related
 **/doc/api/
