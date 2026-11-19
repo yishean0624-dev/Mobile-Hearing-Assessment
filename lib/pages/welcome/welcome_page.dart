@@ -248,7 +248,7 @@ class _WelcomePageState extends State<WelcomePage> {
                           size: 20,
                         ),
                         label: Text(
-                          'View test history',
+                          'View history',
                           style: theme.textTheme.titleSmall?.copyWith(
                             color: scheme.onSurface,
                             fontWeight: FontWeight.w600,

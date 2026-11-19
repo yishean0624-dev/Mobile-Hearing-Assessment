@@ -268,3 +268,147 @@ class StatusTag extends StatelessWidget {
     );
   }
 }
+
+class MetaTag extends StatelessWidget {
+  const MetaTag({super.key, required this.icon, required this.label});
+
+  final IconData icon;
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+      decoration: BoxDecoration(
+        color: scheme.surfaceContainerLow,
+        borderRadius: BorderRadius.circular(10),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 14, color: scheme.onSurfaceVariant),
+          const SizedBox(width: 5),
+          Flexible(
+            child: Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: theme.textTheme.labelMedium?.copyWith(
+                color: scheme.onSurfaceVariant,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class InitialsAvatar extends StatelessWidget {
+  const InitialsAvatar({
+    super.key,
+    required this.name,
+    this.size = 52,
+    this.borderRadius = 16,
+    this.placeholderIcon = Icons.person_outline_rounded,
+  });
+
+  final String? name;
+  final double size;
+  final double borderRadius;
+  final IconData placeholderIcon;
+
+  static String initialsFor(String name) {
+    final parts = name.trim().split(RegExp(r'\s+'));
+    if (parts.isEmpty || parts.first.isEmpty) return '?';
+    if (parts.length == 1) return parts.first[0].toUpperCase();
+    return '${parts.first[0]}${parts.last[0]}'.toUpperCase();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final clinical =
+        theme.extension<ClinicalPalette>() ?? ClinicalPalette.light;
+    final hasName = name != null && name!.trim().isNotEmpty;
+
+    return Container(
+      width: size,
+      height: size,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        gradient: hasName ? clinical.brandGradient : null,
+        color: hasName ? null : scheme.surfaceContainerLow,
+        borderRadius: BorderRadius.circular(borderRadius),
+        border: hasName
+            ? null
+            : Border.all(color: scheme.outlineVariant.withValues(alpha: 0.7)),
+      ),
+      child: hasName
+          ? Text(
+              initialsFor(name!),
+              style: theme.textTheme.titleMedium?.copyWith(
+                color: Colors.white,
+                fontWeight: FontWeight.w800,
+                fontSize: size * 0.34,
+                letterSpacing: 0.4,
+              ),
+            )
+          : Icon(
+              placeholderIcon,
+              color: scheme.onSurfaceVariant,
+              size: size * 0.48,
+            ),
+    );
+  }
+}
+
+class SimulationBanner extends StatelessWidget {
+  const SimulationBanner({
+    super.key,
+    this.message =
+        'Simulation — example assessment data. Nothing is saved to history.',
+  });
+
+  final String message;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final palette =
+        theme.extension<ClinicalPalette>() ?? ClinicalPalette.light;
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+      decoration: BoxDecoration(
+        color: palette.simulationBanner,
+        borderRadius: BorderRadius.circular(14),
+      ),
+      child: Row(
+        children: [
+          Icon(
+            Icons.science_outlined,
+            size: 18,
+            color: palette.onSimulationBanner,
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              message,
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: palette.onSimulationBanner,
+                fontWeight: FontWeight.w600,
+                height: 1.35,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}

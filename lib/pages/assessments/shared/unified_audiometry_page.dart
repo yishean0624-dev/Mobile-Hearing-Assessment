@@ -5,6 +5,7 @@ import 'package:mobile_hearing_app/services/audio/device_audio.dart';
 import 'package:mobile_hearing_app/services/assessment_session.dart';
 
 import 'package:flutter/material.dart';
+import 'package:mobile_hearing_app/app/theme/app_theme.dart';
 import 'package:mobile_hearing_app/services/audio/assessment/assessment_audio.dart';
 import 'package:mobile_hearing_app/services/audio/assessment/assessment_assets.dart';
 import 'package:mobile_hearing_app/services/utils/app_translations.dart';
@@ -14,6 +15,7 @@ import 'package:mobile_hearing_app/logic/assessment_shared/test_mode.dart';
 import 'package:mobile_hearing_app/logic/assessment_shared/gaussian_process.dart';
 import 'package:mobile_hearing_app/pages/results/assessment_score_page.dart';
 import 'package:mobile_hearing_app/logic/participants/participant_profile.dart';
+import 'package:mobile_hearing_app/widgets/shared/clinical_ui_components.dart';
 
 class UnifiedAudiometryScreen extends StatefulWidget {
   final TestMode mode;
@@ -665,25 +667,39 @@ class _UnifiedAudiometryScreenState extends State<UnifiedAudiometryScreen>
             ),
           ),
           if (_checkingAssets) const LinearProgressIndicator(),
-          if (_audioError != null)
+          if (_audioError != null || !_headphonesConnected)
             Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              child: Text(
-                _audioError!,
-                textAlign: TextAlign.center,
-                style: const TextStyle(color: Colors.red),
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 480),
+                child: _AssessmentStatusCard(
+                  headphonesConnected: _headphonesConnected,
+                  suspended: _suspended,
+                  assetsReady: _assetsReady,
+                  checkingAssets: _checkingAssets,
+                  isPracticeMode: isPracticeMode,
+                  canResumeTone:
+                      !isPracticeMode && !isPlaying && !_busy && _assetsReady,
+                  message: !_headphonesConnected
+                      ? 'Assessment paused. Reconnect your headphones to continue.'
+                      : (_audioError ?? ''),
+                  onRetryAssets: _checkAssets,
+                  onResumeTone: _play,
+                ),
               ),
-            ),
-          if (!_assetsReady && !_checkingAssets)
-            TextButton(
-              onPressed: _checkAssets,
-              child: const Text('Retry audio check'),
-            ),
-          if (!isPracticeMode && !isPlaying && !_busy && _assetsReady)
-            TextButton(
-              onPressed: _suspended || !_headphonesConnected ? null : _play,
-              child: const Text('Resume tone'),
-            ),
+            )
+          else ...[
+            if (!_assetsReady && !_checkingAssets)
+              TextButton(
+                onPressed: _checkAssets,
+                child: const Text('Retry audio check'),
+              ),
+            if (!isPracticeMode && !isPlaying && !_busy && _assetsReady)
+              TextButton(
+                onPressed: _suspended || !_headphonesConnected ? null : _play,
+                child: const Text('Resume tone'),
+              ),
+          ],
           Expanded(
             child: isPracticeMode
                 ? SingleChildScrollView(child: _buildPracticeUI())
@@ -741,7 +757,11 @@ class _UnifiedAudiometryScreenState extends State<UnifiedAudiometryScreen>
                         label: Text(
                           isPlayingSample ? t('stop_sample') : t('play_sample'),
                         ),
-                        onPressed: !_assetsReady || _busy || _suspended
+                        onPressed:
+                            !_assetsReady ||
+                                _busy ||
+                                _suspended ||
+                                !_headphonesConnected
                             ? null
                             : (isPlayingSample ? _stopSample : _playSample),
                       ),
@@ -764,7 +784,11 @@ class _UnifiedAudiometryScreenState extends State<UnifiedAudiometryScreen>
                               ? "Stop Sample Noise"
                               : "Play Sample Noise",
                         ),
-                        onPressed: !_assetsReady || _busy || _suspended
+                        onPressed:
+                            !_assetsReady ||
+                                _busy ||
+                                _suspended ||
+                                !_headphonesConnected
                             ? null
                             : (isPlayingSampleNoise
                                   ? _stopSampleNoise
@@ -790,7 +814,11 @@ class _UnifiedAudiometryScreenState extends State<UnifiedAudiometryScreen>
                       isPlayingSample ? t('stop_sample') : t('play_sample'),
                       style: const TextStyle(fontSize: 18),
                     ),
-                    onPressed: !_assetsReady || _busy || _suspended
+                    onPressed:
+                        !_assetsReady ||
+                            _busy ||
+                            _suspended ||
+                            !_headphonesConnected
                         ? null
                         : (isPlayingSample ? _stopSample : _playSample),
                   ),
@@ -805,7 +833,11 @@ class _UnifiedAudiometryScreenState extends State<UnifiedAudiometryScreen>
                 padding: const EdgeInsets.symmetric(vertical: 20),
                 minimumSize: const Size(double.infinity, 60),
               ),
-              onPressed: !_assetsReady || _busy || _suspended
+              onPressed:
+                  !_assetsReady ||
+                      _busy ||
+                      _suspended ||
+                      !_headphonesConnected
                   ? null
                   : _startRealTest,
               child: Text(
@@ -961,6 +993,165 @@ class _UnifiedAudiometryScreenState extends State<UnifiedAudiometryScreen>
               ),
             ],
           ),
+        ],
+      ),
+    );
+  }
+}
+
+class _AssessmentStatusCard extends StatelessWidget {
+  const _AssessmentStatusCard({
+    required this.headphonesConnected,
+    required this.suspended,
+    required this.assetsReady,
+    required this.checkingAssets,
+    required this.isPracticeMode,
+    required this.canResumeTone,
+    required this.message,
+    required this.onRetryAssets,
+    required this.onResumeTone,
+  });
+
+  final bool headphonesConnected;
+  final bool suspended;
+  final bool assetsReady;
+  final bool checkingAssets;
+  final bool isPracticeMode;
+  final bool canResumeTone;
+  final String message;
+  final VoidCallback onRetryAssets;
+  final VoidCallback onResumeTone;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final palette = theme.extension<ClinicalPalette>() ?? ClinicalPalette.light;
+
+    final isDisconnected = !headphonesConnected;
+    final isReconnected =
+        headphonesConnected &&
+        message ==
+            'Headphones connected. Play the sample or tap Resume tone to continue.';
+    final isLifecyclePause =
+        headphonesConnected && !isReconnected && message.contains('paused');
+    final isReadyNotice = isReconnected || isLifecyclePause;
+
+    final accentGradient = isReadyNotice
+        ? palette.brandGradient
+        : LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [scheme.error, scheme.error.withValues(alpha: 0.7)],
+          );
+
+    final iconBg = isReadyNotice
+        ? palette.standardModeContainer
+        : scheme.errorContainer;
+    final iconColor = isReadyNotice ? palette.standardMode : scheme.error;
+    final tagFg = isReadyNotice
+        ? palette.onStandardModeContainer
+        : scheme.onErrorContainer;
+
+    final icon = isDisconnected
+        ? Icons.headset_off_rounded
+        : isReconnected
+        ? Icons.headset_rounded
+        : isLifecyclePause
+        ? Icons.pause_circle_outline_rounded
+        : Icons.error_outline_rounded;
+
+    final tagLabel = isDisconnected
+        ? 'HEADPHONES DISCONNECTED'
+        : isReconnected
+        ? 'READY TO RESUME'
+        : isLifecyclePause
+        ? 'PAUSED'
+        : 'AUDIO CHECK';
+
+    final title = isDisconnected
+        ? 'Reconnect your headphones'
+        : isReconnected
+        ? 'Headphones connected'
+        : isLifecyclePause
+        ? 'Assessment paused'
+        : 'Audio issue';
+
+    return AccentCard(
+      accentGradient: accentGradient,
+      padding: const EdgeInsets.all(18),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Container(
+                width: 48,
+                height: 48,
+                decoration: BoxDecoration(
+                  color: iconBg,
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: iconColor.withValues(alpha: 0.18)),
+                ),
+                child: Icon(icon, color: iconColor, size: 24),
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    StatusTag(
+                      label: tagLabel,
+                      bg: iconBg,
+                      fg: tagFg,
+                      icon: icon,
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      title,
+                      style: theme.textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.w800,
+                        color: scheme.onSurface,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      message,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: scheme.onSurfaceVariant,
+                        height: 1.4,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          if (!assetsReady && !checkingAssets) ...[
+            const SizedBox(height: 14),
+            OutlinedButton.icon(
+              onPressed: onRetryAssets,
+              icon: const Icon(Icons.refresh_rounded, size: 18),
+              label: const Text('Retry audio check'),
+              style: OutlinedButton.styleFrom(
+                minimumSize: const Size.fromHeight(46),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
+              ),
+            ),
+          ],
+          if (!isPracticeMode && canResumeTone) ...[
+            const SizedBox(height: 14),
+            GradientActionButton(
+              enabled: !suspended && headphonesConnected,
+              label: 'Resume tone',
+              icon: Icons.play_arrow_rounded,
+              onPressed: onResumeTone,
+            ),
+          ],
         ],
       ),
     );
