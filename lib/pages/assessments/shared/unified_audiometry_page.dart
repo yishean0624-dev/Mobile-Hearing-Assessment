@@ -1,6 +1,9 @@
 import 'dart:async';
 import 'dart:math';
 
+import 'package:mobile_hearing_app/core/audio/device_audio.dart';
+import 'package:mobile_hearing_app/core/services/assessment_session.dart';
+
 import 'package:flutter/material.dart';
 import 'package:mobile_hearing_app/core/audio/assessment/assessment_audio.dart';
 import 'package:mobile_hearing_app/core/audio/assessment/assessment_assets.dart';
@@ -9,7 +12,7 @@ import 'package:mobile_hearing_app/core/storage/storage_manager.dart';
 
 import 'package:mobile_hearing_app/domain/assessment_shared/test_mode.dart';
 import 'package:mobile_hearing_app/domain/assessment_shared/gaussian_process.dart';
-import 'package:mobile_hearing_app/pages/review_results/assessment_score_page.dart';
+import 'package:mobile_hearing_app/pages/results/assessment_score_page.dart';
 import 'package:mobile_hearing_app/domain/participants/participant_profile.dart';
 
 class UnifiedAudiometryScreen extends StatefulWidget {
@@ -47,6 +50,9 @@ class _UnifiedAudiometryScreenState extends State<UnifiedAudiometryScreen>
   bool isMasking = false;
   late final AssessmentAudioSession _audioSession;
   Timer? _playbackTimer;
+  Timer? _connectionTimer;
+  bool _headphonesConnected = true, _checkingConnection = false;
+  DateTime? _startedAt;
   bool _busy = false,
       _assetsReady = false,
       _checkingAssets = true,
@@ -72,6 +78,14 @@ class _UnifiedAudiometryScreenState extends State<UnifiedAudiometryScreen>
       widget.audio ?? AudioPlayersAssessmentAudio(),
     );
     _checkAssets();
+    if (AssessmentSession.ready && !widget.simulation) {
+      _headphonesConnected = false;
+      _checkConnection();
+      _connectionTimer = Timer.periodic(
+        const Duration(milliseconds: 250),
+        (_) => _checkConnection(),
+      );
+    }
     // Dynamic Frequency Pool: Bypasses 250Hz in FS Mode
     pool = widget.mode == TestMode.standard
         ? [250, 500, 1000, 1500, 2000, 3000, 4000, 6000, 8000]
@@ -105,6 +119,28 @@ class _UnifiedAudiometryScreenState extends State<UnifiedAudiometryScreen>
     }
   }
 
+  Future<void> _checkConnection() async {
+    if (_checkingConnection) return;
+    _checkingConnection = true;
+    bool connected;
+    try {
+      connected = await DeviceAudio.connected();
+    } catch (_) {
+      connected = false;
+    }
+    _checkingConnection = false;
+    if (!mounted || connected == _headphonesConnected) {
+      return;
+    }
+    if (!connected) _stop();
+    setState(() {
+      _headphonesConnected = connected;
+      _audioError = connected
+          ? 'Headphones connected. Play the sample or tap Resume tone to continue.'
+          : 'Assessment paused. Reconnect your headphones to continue.';
+    });
+  }
+
   void _schedulePlay(Duration delay) {
     _playbackTimer?.cancel();
     _playbackTimer = Timer(delay, () {
@@ -116,7 +152,17 @@ class _UnifiedAudiometryScreenState extends State<UnifiedAudiometryScreen>
     Future<void> Function(bool Function() isCurrent) action,
     VoidCallback onPlayed,
   ) async {
-    if (!mounted || _busy || !_assetsReady || _suspended) return;
+    if (!mounted ||
+        _busy ||
+        !_assetsReady ||
+        _suspended ||
+        !_headphonesConnected) {
+      return;
+    }
+    if (AssessmentSession.ready && !widget.simulation) {
+      await _checkConnection();
+      if (!mounted || !_headphonesConnected || _suspended || _busy) return;
+    }
     final request = ++_audioRequest;
     setState(() {
       _busy = true;
@@ -191,7 +237,8 @@ class _UnifiedAudiometryScreenState extends State<UnifiedAudiometryScreen>
   void _stopSampleNoise() => _stop();
 
   void _startRealTest() {
-    if (!_assetsReady || _busy || _suspended) return;
+    if (!_assetsReady || _busy || _suspended || !_headphonesConnected) return;
+    _startedAt ??= DateTime.now().toUtc();
     _stop();
     setState(() => isPracticeMode = false);
     _startNewFreq(1000);
@@ -510,6 +557,8 @@ class _UnifiedAudiometryScreenState extends State<UnifiedAudiometryScreen>
     String typeStr = widget.mode == TestMode.standard ? 'standard' : 'fs_test';
 
     final res = {
+      if (_startedAt != null) 'startedAt': _startedAt!.toIso8601String(),
+      'completedAt': DateTime.now().toUtc().toIso8601String(),
       if (widget.simulation) 'simulation': true,
       if (widget.participant != null)
         'participant': widget.participant!.toJson(),
@@ -550,6 +599,7 @@ class _UnifiedAudiometryScreenState extends State<UnifiedAudiometryScreen>
 
   @override
   void dispose() {
+    _connectionTimer?.cancel();
     ++_audioRequest;
     WidgetsBinding.instance.removeObserver(this);
     _playbackTimer?.cancel();
@@ -631,7 +681,7 @@ class _UnifiedAudiometryScreenState extends State<UnifiedAudiometryScreen>
             ),
           if (!isPracticeMode && !isPlaying && !_busy && _assetsReady)
             TextButton(
-              onPressed: _suspended ? null : _play,
+              onPressed: _suspended || !_headphonesConnected ? null : _play,
               child: const Text('Resume tone'),
             ),
           Expanded(

@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:mobile_hearing_app/core/services/global_settings.dart';
 
-import 'package:mobile_hearing_app/pages/dashboard/dashboard_page.dart';
+import 'package:mobile_hearing_app/pages/home/home_page.dart';
 import 'package:mobile_hearing_app/app/theme/app_theme.dart';
+import 'package:mobile_hearing_app/pages/welcome/welcome_page.dart';
+import 'package:mobile_hearing_app/core/services/assessment_session.dart';
 
 class HearingTestApp extends StatelessWidget {
   const HearingTestApp({super.key});
@@ -17,8 +19,13 @@ class HearingTestApp extends StatelessWidget {
         theme: AppTheme.light,
         darkTheme: AppTheme.dark,
         themeMode: ThemeMode.light,
-        initialRoute: '/dashboard',
-        routes: {'/dashboard': (context) => const DashboardScreen()},
+        initialRoute: '/',
+        routes: {
+          '/': (_) => const WelcomePage(),
+          '/home': (_) => AssessmentSession.ready
+              ? const HomePage()
+              : const WelcomePage(),
+        },
       ),
     );
   }

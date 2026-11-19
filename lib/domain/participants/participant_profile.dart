@@ -19,6 +19,8 @@ class ParticipantProfile {
     required String name,
     required ParticipantGender gender,
     required int age,
+    DateTime? createdAt,
+    DateTime? updatedAt,
   }) {
     final trimmedName = name.trim();
     if (id.isEmpty || trimmedName.isEmpty) {
@@ -29,10 +31,26 @@ class ParticipantProfile {
     if (age < 0 || age > maxAge) {
       throw ArgumentError('Age must be between 0 and $maxAge years.');
     }
-    return ParticipantProfile._(id, trimmedName, gender, age);
+    return ParticipantProfile._(
+      id,
+      trimmedName,
+      gender,
+      age,
+      createdAt,
+      updatedAt,
+    );
   }
 
-  const ParticipantProfile._(this.id, this.name, this.gender, this.age);
+  const ParticipantProfile._(
+    this.id,
+    this.name,
+    this.gender,
+    this.age,
+    this.createdAt,
+    this.updatedAt,
+  );
+  final DateTime? createdAt;
+  final DateTime? updatedAt;
 
   final String id;
   final String name;
@@ -50,6 +68,8 @@ class ParticipantProfile {
     'name': name,
     'gender': gender.name,
     'age': age,
+    if (createdAt != null) 'createdAt': createdAt!.toUtc().toIso8601String(),
+    if (updatedAt != null) 'updatedAt': updatedAt!.toUtc().toIso8601String(),
   };
 
   factory ParticipantProfile.fromJson(Map<String, dynamic> json) {
@@ -66,6 +86,8 @@ class ParticipantProfile {
         name: json['name'] as String,
         gender: ParticipantGender.values.byName(json['gender'] as String),
         age: json['age'] as int,
+        createdAt: DateTime.tryParse(json['createdAt']?.toString() ?? ''),
+        updatedAt: DateTime.tryParse(json['updatedAt']?.toString() ?? ''),
       );
     } on ArgumentError {
       throw const FormatException('Invalid participant details.');

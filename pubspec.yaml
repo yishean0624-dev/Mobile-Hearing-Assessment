@@ -64,7 +64,8 @@ flutter:
   uses-material-design: true
 
   assets:
-    - assets/images/auricheck_logo.png
+    - assets/
+    - assets/images/
 
   # To add assets to your application, add an assets section, like this:
   # assets:

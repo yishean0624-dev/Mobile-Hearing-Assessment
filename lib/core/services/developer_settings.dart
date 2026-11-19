@@ -21,5 +21,9 @@ class DeveloperSettings {
     await prefs.setBool('developer.simulation', simulation.value);
     await prefs.setBool('developer.showFs', showFs.value);
     await prefs.setDouble('developer.noiseLimit', noiseLimit.value);
+    await prefs.setString(
+      'developer.updatedAt',
+      DateTime.now().toUtc().toIso8601String(),
+    );
   }
 }

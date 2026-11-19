@@ -3,10 +3,10 @@ import 'package:flutter/material.dart';
 import 'package:mobile_hearing_app/core/audio/assessment/assessment_audio.dart';
 import 'package:mobile_hearing_app/domain/assessment_shared/test_mode.dart';
 import 'package:mobile_hearing_app/domain/participants/participant_profile.dart';
-import 'package:mobile_hearing_app/pages/take_assessment/shared/unified_audiometry_page.dart';
+import 'package:mobile_hearing_app/pages/assessments/shared/unified_audiometry_page.dart';
 
-class StandardAudiometryPage extends StatelessWidget {
-  const StandardAudiometryPage({
+class FrequencySelectivityPage extends StatelessWidget {
+  const FrequencySelectivityPage({
     super.key,
     this.participant,
     this.audio,
@@ -22,7 +22,7 @@ class StandardAudiometryPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return UnifiedAudiometryScreen(
-      mode: TestMode.standard,
+      mode: TestMode.fsTest,
       participant: participant,
       audio: audio,
       checkAssets: checkAssets,

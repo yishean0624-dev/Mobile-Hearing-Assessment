@@ -1,16 +1,17 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:permission_handler/permission_handler.dart';
-import 'package:mobile_hearing_app/core/audio/ambient/ambient_noise_service.dart';
-import 'package:mobile_hearing_app/core/audio/ambient/ambient_microphone.dart';
-
 import 'package:mobile_hearing_app/app/theme/app_theme.dart';
+import 'package:mobile_hearing_app/core/audio/ambient/ambient_microphone.dart';
+import 'package:mobile_hearing_app/core/audio/ambient/ambient_noise_service.dart';
 import 'package:mobile_hearing_app/domain/assessment_shared/test_mode.dart';
 import 'package:mobile_hearing_app/domain/participants/participant_profile.dart';
-import 'package:mobile_hearing_app/pages/take_assessment/fs_test_battery.dart';
-import 'package:mobile_hearing_app/pages/take_assessment/standard_audiometry_page.dart';
-import 'package:mobile_hearing_app/widgets/take_assessment/shared/environment_noise_meter.dart';
+import 'package:mobile_hearing_app/pages/assessments/fs_test_battery/fs_test_battery.dart';
+import 'package:mobile_hearing_app/pages/assessments/standard_audiometry/standard_audiometry_page.dart';
+import 'package:mobile_hearing_app/widgets/setup/environment_noise_meter.dart';
+import 'package:mobile_hearing_app/widgets/setup/setup_progress.dart';
+import 'package:mobile_hearing_app/widgets/shared/clinical_ui_components.dart';
+import 'package:permission_handler/permission_handler.dart';
 
 class NoiseCheckScreen extends StatefulWidget {
   final TestMode mode;
@@ -18,6 +19,7 @@ class NoiseCheckScreen extends StatefulWidget {
   final ParticipantProfile? participant;
   final AmbientNoiseService? noiseService;
   final WidgetBuilder? assessmentBuilder;
+  final bool setup;
 
   const NoiseCheckScreen({
     super.key,
@@ -25,6 +27,7 @@ class NoiseCheckScreen extends StatefulWidget {
     this.participant,
     this.noiseService,
     this.assessmentBuilder,
+    this.setup = false,
     this.simulation = false,
   });
 
@@ -230,7 +233,9 @@ class _NoiseCheckScreenState extends State<NoiseCheckScreen>
       _tick?.cancel();
       _stopNoise();
       setState(
-        () => _message = 'Noise check complete. Preparing assessment...',
+        () => _message = widget.setup
+            ? 'Room noise checked. Preparing headphone setup...'
+            : 'Noise check complete. Preparing assessment...',
       );
       _navigation = Timer(const Duration(milliseconds: 800), () async {
         try {
@@ -285,7 +290,6 @@ class _NoiseCheckScreenState extends State<NoiseCheckScreen>
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    // Native permission dialogs can make the app temporarily inactive.
     if (_starting && state == AppLifecycleState.inactive) return;
     if (state != AppLifecycleState.resumed &&
         (_starting || _running || _complete)) {
@@ -313,12 +317,20 @@ class _NoiseCheckScreenState extends State<NoiseCheckScreen>
     final isStandard = widget.mode == TestMode.standard;
 
     return Scaffold(
+      backgroundColor: scheme.surface,
       appBar: AppBar(
-        title: const Text('Ambient Noise Check'),
+        leadingWidth: 64,
+        leading: const CircleBackButton(),
+        title: const Text(
+          'Setup',
+          style: TextStyle(fontWeight: FontWeight.w700),
+        ),
+        backgroundColor: Colors.transparent,
+        elevation: 0,
         actions: [
           if (widget.simulation)
             Padding(
-              padding: const EdgeInsets.only(right: 8),
+              padding: const EdgeInsets.only(right: 12),
               child: TextButton.icon(
                 onPressed: () async {
                   ++_generation;
@@ -329,7 +341,9 @@ class _NoiseCheckScreenState extends State<NoiseCheckScreen>
                   Navigator.pushReplacement(
                     context,
                     MaterialPageRoute(
-                      builder: (_) => _assessmentDestination(simulation: true),
+                      builder:
+                          widget.assessmentBuilder ??
+                          (_) => _assessmentDestination(simulation: true),
                     ),
                   );
                 },
@@ -342,135 +356,163 @@ class _NoiseCheckScreenState extends State<NoiseCheckScreen>
       body: AnimatedContainer(
         duration: const Duration(milliseconds: 300),
         color: loud
-            ? scheme.errorContainer.withValues(alpha: 0.35)
+            ? scheme.errorContainer.withValues(alpha: 0.32)
             : scheme.surface,
         child: SafeArea(
-          child: Center(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 460),
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    // Context Header Pill (Mode + Simulation Indicator)
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 12,
-                            vertical: 6,
-                          ),
-                          decoration: BoxDecoration(
-                            color: isStandard
-                                ? clinical.standardModeContainer
-                                : clinical.fsModeContainer,
-                            borderRadius: BorderRadius.circular(99),
-                          ),
-                          child: Text(
-                            isStandard
-                                ? 'Standard Audiometry'
-                                : 'FS Test Battery',
-                            style: theme.textTheme.labelMedium?.copyWith(
-                              color: isStandard
-                                  ? clinical.onStandardModeContainer
-                                  : clinical.onFsModeContainer,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                        ),
-                        if (widget.simulation) ...[
-                          const SizedBox(width: 8),
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 12,
-                              vertical: 6,
-                            ),
-                            decoration: BoxDecoration(
-                              color: clinical.simulationBanner,
-                              borderRadius: BorderRadius.circular(99),
-                            ),
-                            child: Text(
-                              'Simulation',
-                              style: theme.textTheme.labelMedium?.copyWith(
-                                color: clinical.onSimulationBanner,
-                                fontWeight: FontWeight.w700,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ],
-                    ),
-
+          child: Align(
+            alignment: Alignment.topCenter,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 480),
+              child: ListView(
+                padding: const EdgeInsets.fromLTRB(20, 12, 20, 28),
+                children: [
+                  if (widget.setup) ...[
+                    const SetupProgress(step: 2, label: 'Noise Check'),
                     const SizedBox(height: 16),
+                  ],
 
-                    // Speedometer Gauge Card
-                    EnvironmentNoiseMeter(
-                      reading: _db,
-                      limit: AmbientNoiseService.maxAcceptableNoiseDb,
-                      progress: _progress,
-                      message: _message,
-                      complete: _complete,
-                    ),
-
-                    // Helpful Tip Footer (when active and no error)
-                    if (!_canRetry && !_complete) ...[
-                      const SizedBox(height: 16),
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
+                  if (widget.simulation) ...[
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 11,
+                      ),
+                      decoration: BoxDecoration(
+                        color: clinical.simulationBanner,
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                      child: Row(
                         children: [
                           Icon(
-                            Icons.tips_and_updates_outlined,
-                            size: 16,
-                            color: scheme.onSurfaceVariant,
+                            Icons.science_outlined,
+                            size: 18,
+                            color: clinical.onSimulationBanner,
                           ),
-                          const SizedBox(width: 8),
-                          Flexible(
+                          const SizedBox(width: 10),
+                          Expanded(
                             child: Text(
-                              'Keep the device still and avoid speaking during the check.',
+                              'Simulation mode active',
                               style: theme.textTheme.bodySmall?.copyWith(
-                                color: scheme.onSurfaceVariant,
+                                color: clinical.onSimulationBanner,
+                                fontWeight: FontWeight.w600,
                               ),
                             ),
                           ),
                         ],
                       ),
-                    ],
-
-                    // Recovery Actions
-                    if (_canRetry) ...[
-                      const SizedBox(height: 20),
-                      FilledButton.icon(
-                        onPressed: _start,
-                        icon: const Icon(Icons.refresh_rounded, size: 20),
-                        label: const Text('Retry noise check'),
-                      ),
-                      const SizedBox(height: 8),
-                      OutlinedButton.icon(
-                        onPressed: () async {
-                          try {
-                            final opened = await openAppSettings();
-                            if (!opened && mounted) {
-                              _fail(
-                                'Open the device settings manually to allow microphone access.',
-                              );
-                            }
-                          } catch (_) {
-                            if (mounted) {
-                              _fail(
-                                'Open the device settings manually to allow microphone access.',
-                              );
-                            }
-                          }
-                        },
-                        icon: const Icon(Icons.settings_outlined, size: 20),
-                        label: const Text('Open app settings'),
-                      ),
-                    ],
+                    ),
+                    const SizedBox(height: 16),
                   ],
-                ),
+
+                  SectionHeader(
+                    title: widget.setup
+                        ? 'ROOM ACOUSTICS'
+                        : isStandard
+                        ? 'STANDARD AUDIOMETRY · ROOM CHECK'
+                        : 'FS TEST BATTERY · ROOM CHECK',
+                    accentColor: isStandard
+                        ? clinical.standardMode
+                        : clinical.fsMode,
+                  ),
+                  const SizedBox(height: 10),
+
+                  EnvironmentNoiseMeter(
+                    reading: _db,
+                    limit: AmbientNoiseService.maxAcceptableNoiseDb,
+                    progress: _progress,
+                    message: _message,
+                    complete: _complete,
+                  ),
+
+                  if (!_canRetry && !_complete) ...[
+                    const SizedBox(height: 16),
+                    AccentCard(
+                      accentGradient: clinical.brandGradient,
+                      padding: const EdgeInsets.all(16),
+                      child: Row(
+                        children: [
+                          Container(
+                            width: 40,
+                            height: 40,
+                            decoration: BoxDecoration(
+                              color: clinical.standardModeContainer,
+                              borderRadius: BorderRadius.circular(12),
+                              border: Border.all(
+                                color: clinical.standardMode.withValues(
+                                  alpha: 0.16,
+                                ),
+                              ),
+                            ),
+                            child: Icon(
+                              Icons.tips_and_updates_outlined,
+                              size: 20,
+                              color: clinical.standardMode,
+                            ),
+                          ),
+                          const SizedBox(width: 14),
+                          Expanded(
+                            child: Text(
+                              'Keep the device still and avoid speaking while ambient room noise is verified.',
+                              style: theme.textTheme.bodySmall?.copyWith(
+                                color: scheme.onSurfaceVariant,
+                                height: 1.38,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+
+                  if (_canRetry) ...[
+                    const SizedBox(height: 22),
+                    GradientActionButton(
+                      enabled: true,
+                      label: 'Retry noise check',
+                      icon: Icons.refresh_rounded,
+                      onPressed: _start,
+                    ),
+                    const SizedBox(height: 10),
+                    OutlinedButton.icon(
+                      onPressed: () async {
+                        try {
+                          final opened = await openAppSettings();
+                          if (!opened && mounted) {
+                            _fail(
+                              'Open the device settings manually to allow microphone access.',
+                            );
+                          }
+                        } catch (_) {
+                          if (mounted) {
+                            _fail(
+                              'Open the device settings manually to allow microphone access.',
+                            );
+                          }
+                        }
+                      },
+                      style: OutlinedButton.styleFrom(
+                        backgroundColor: scheme.surfaceContainerLowest,
+                        minimumSize: const Size.fromHeight(50),
+                        side: BorderSide(color: scheme.outlineVariant),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(14),
+                        ),
+                      ),
+                      icon: Icon(
+                        Icons.settings_outlined,
+                        size: 20,
+                        color: scheme.primary,
+                      ),
+                      label: Text(
+                        'Open app settings',
+                        style: theme.textTheme.titleSmall?.copyWith(
+                          color: scheme.onSurface,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                  ],
+                ],
               ),
             ),
           ),

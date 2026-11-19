@@ -29,6 +29,20 @@ class ParticipantRepository {
   Future<void> save(ParticipantProfile participant) async {
     // Read first: never overwrite a malformed/unsupported existing list.
     final profiles = await load();
+    final previous = profiles
+        .where((item) => item.id == participant.id)
+        .firstOrNull;
+    final now = DateTime.now().toUtc();
+    participant = ParticipantProfile(
+      id: participant.id,
+      name: participant.name,
+      gender: participant.gender,
+      age: participant.age,
+      createdAt: previous == null
+          ? participant.createdAt ?? now
+          : previous.createdAt,
+      updatedAt: now,
+    );
     profiles.removeWhere((item) => item.id == participant.id);
     profiles.insert(0, participant);
     final saved = await preferences.setString(

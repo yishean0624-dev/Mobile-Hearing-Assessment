@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:mobile_hearing_app/app/theme/app_theme.dart';
 import 'package:mobile_hearing_app/domain/assessment_shared/test_mode.dart';
-import 'package:mobile_hearing_app/pages/developer_tools/simulation_page.dart';
+import 'package:mobile_hearing_app/pages/developer/simulation_page.dart';
 
 class DeveloperSectionHeader extends StatelessWidget {
   final String title;
