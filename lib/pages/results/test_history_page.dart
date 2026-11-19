@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
-import 'package:mobile_hearing_app/core/storage/storage_manager.dart';
-import 'package:mobile_hearing_app/core/utils/record_time.dart';
-import 'package:mobile_hearing_app/domain/participants/participant_profile.dart';
+import 'package:mobile_hearing_app/services/storage/storage_manager.dart';
+import 'package:mobile_hearing_app/services/utils/record_time.dart';
+import 'package:mobile_hearing_app/logic/participants/participant_profile.dart';
 import 'package:mobile_hearing_app/data/participants/participant_repository.dart';
 import 'package:mobile_hearing_app/pages/results/assessment_score_page.dart';
 

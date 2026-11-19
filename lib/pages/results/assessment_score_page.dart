@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:mobile_hearing_app/core/utils/app_translations.dart';
-import 'package:mobile_hearing_app/core/utils/record_time.dart';
+import 'package:mobile_hearing_app/services/utils/app_translations.dart';
+import 'package:mobile_hearing_app/services/utils/record_time.dart';
 
 import 'package:mobile_hearing_app/pages/results/assessment_report_page.dart';
 import 'package:mobile_hearing_app/widgets/results/participant_summary.dart';

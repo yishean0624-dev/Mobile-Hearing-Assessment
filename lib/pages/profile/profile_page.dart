@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:mobile_hearing_app/core/services/assessment_session.dart';
-import 'package:mobile_hearing_app/core/utils/record_time.dart';
+import 'package:mobile_hearing_app/services/assessment_session.dart';
+import 'package:mobile_hearing_app/services/utils/record_time.dart';
 import 'package:mobile_hearing_app/pages/setup/participant_page.dart';
 
 class ProfilePage extends StatelessWidget {

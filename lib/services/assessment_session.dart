@@ -1,6 +1,6 @@
 import 'package:flutter/foundation.dart';
-import 'package:mobile_hearing_app/domain/participants/participant_profile.dart';
-import 'package:mobile_hearing_app/core/services/developer_settings.dart';
+import 'package:mobile_hearing_app/logic/participants/participant_profile.dart';
+import 'package:mobile_hearing_app/services/developer_settings.dart';
 
 class AssessmentSession {
   static final participant = ValueNotifier<ParticipantProfile?>(null);

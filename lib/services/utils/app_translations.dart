@@ -1,4 +1,4 @@
-import 'package:mobile_hearing_app/core/services/global_settings.dart';
+import 'package:mobile_hearing_app/services/global_settings.dart';
 
 String t(String key) =>
     AppTranslations.data[GlobalSettings.language.value]?[key] ??

@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:mobile_hearing_app/app/theme/app_theme.dart';
-import 'package:mobile_hearing_app/domain/assessment_shared/test_mode.dart';
+import 'package:mobile_hearing_app/logic/assessment_shared/test_mode.dart';
 import 'package:mobile_hearing_app/widgets/developer/ear_result_box.dart';
 
 class SimulationScreen extends StatefulWidget {

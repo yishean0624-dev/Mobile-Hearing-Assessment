@@ -1,7 +1,7 @@
 import 'package:shared_preferences/shared_preferences.dart';
 
-import 'package:mobile_hearing_app/core/services/global_settings.dart';
-import 'package:mobile_hearing_app/core/storage/database_helper.dart';
+import 'package:mobile_hearing_app/services/global_settings.dart';
+import 'package:mobile_hearing_app/services/storage/database_helper.dart';
 
 List<Map<String, dynamic>> globalTestHistory = [];
 

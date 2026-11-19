@@ -32,10 +32,10 @@ known blockers and verification details are in Notion.
 - `lib/main.dart` starts the app; `lib/app/` connects its screens.
 - `lib/pages/` contains complete screens, with one clearly named file per page.
 - `lib/widgets/` contains smaller UI pieces, meters, and chart painters.
-- `lib/domain/` contains participant models and hearing-test calculations.
+- `lib/logic/` contains participant models and hearing-test calculations.
 - `lib/data/` contains participant saving/loading code.
-- `lib/core/` holds shared audio, storage, settings and translations.
-- `test/` groups checks under `app`, `features`, and `core`;
+- `lib/services/` holds shared audio, storage, settings and translations.
+- `test/` groups checks under `app`, `features`, and `services`;
   `support` contains simulated audio/microphones used by those checks.
   Run all checks with `flutter test`; these files are development checks,
   not extra tests a participant must complete.

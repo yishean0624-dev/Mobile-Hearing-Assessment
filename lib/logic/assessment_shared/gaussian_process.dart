@@ -1,6 +1,6 @@
 import 'dart:math';
 
-import 'package:mobile_hearing_app/domain/assessment_shared/matrix.dart';
+import 'package:mobile_hearing_app/logic/assessment_shared/matrix.dart';
 
 class GaussianProcess {
   /// Radial Basis Function (RBF) kernel to measure similarity between two frequencies.

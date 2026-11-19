@@ -2,10 +2,10 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:mobile_hearing_app/app/theme/app_theme.dart';
-import 'package:mobile_hearing_app/core/audio/ambient/ambient_microphone.dart';
-import 'package:mobile_hearing_app/core/audio/ambient/ambient_noise_service.dart';
-import 'package:mobile_hearing_app/domain/assessment_shared/test_mode.dart';
-import 'package:mobile_hearing_app/domain/participants/participant_profile.dart';
+import 'package:mobile_hearing_app/services/audio/ambient/ambient_microphone.dart';
+import 'package:mobile_hearing_app/services/audio/ambient/ambient_noise_service.dart';
+import 'package:mobile_hearing_app/logic/assessment_shared/test_mode.dart';
+import 'package:mobile_hearing_app/logic/participants/participant_profile.dart';
 import 'package:mobile_hearing_app/pages/assessments/fs_test_battery/fs_test_battery.dart';
 import 'package:mobile_hearing_app/pages/assessments/standard_audiometry/standard_audiometry_page.dart';
 import 'package:mobile_hearing_app/widgets/setup/environment_noise_meter.dart';

@@ -3,9 +3,9 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:mobile_hearing_app/app/theme/app_theme.dart';
-import 'package:mobile_hearing_app/core/audio/assessment/assessment_audio.dart';
-import 'package:mobile_hearing_app/core/audio/device_audio.dart';
-import 'package:mobile_hearing_app/core/services/assessment_session.dart';
+import 'package:mobile_hearing_app/services/audio/assessment/assessment_audio.dart';
+import 'package:mobile_hearing_app/services/audio/device_audio.dart';
+import 'package:mobile_hearing_app/services/assessment_session.dart';
 import 'package:mobile_hearing_app/widgets/setup/setup_progress.dart';
 import 'package:mobile_hearing_app/widgets/shared/clinical_ui_components.dart';
 

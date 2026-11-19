@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:mobile_hearing_app/app/theme/app_theme.dart';
-import 'package:mobile_hearing_app/core/services/assessment_session.dart';
+import 'package:mobile_hearing_app/services/assessment_session.dart';
 import 'package:mobile_hearing_app/pages/developer/developer_settings_page.dart';
 import 'package:mobile_hearing_app/pages/setup/participant_page.dart';
 import 'package:mobile_hearing_app/pages/results/test_history_page.dart';

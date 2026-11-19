@@ -1,6 +1,6 @@
 import 'package:flutter/services.dart';
 
-import 'package:mobile_hearing_app/domain/assessment_shared/test_mode.dart';
+import 'package:mobile_hearing_app/logic/assessment_shared/test_mode.dart';
 
 /// Existing stimulus names only. This does not generate or validate stimuli.
 class AssessmentAssets {
