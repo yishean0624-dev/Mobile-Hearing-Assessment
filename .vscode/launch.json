@@ -4,7 +4,7 @@
     {
       "name": "Flutter: Start",
       "type": "dart",
-      "console": "terminal",
+      "internalConsoleOptions": "neverOpen",
       "request": "launch",
       "program": "lib/main.dart",
       "flutterMode": "debug"
@@ -12,6 +12,7 @@
     {
       "name": "Flutter: Reconnect",
       "type": "dart",
+      "internalConsoleOptions": "neverOpen",
       "request": "attach",
       "flutterMode": "debug"
     }

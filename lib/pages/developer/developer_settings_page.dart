@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:mobile_hearing_app/app/theme/app_theme.dart';
 import 'package:mobile_hearing_app/data/calibration/calibration_storage.dart';
-import 'package:mobile_hearing_app/logic/assessment_shared/test_mode.dart';
 import 'package:mobile_hearing_app/logic/calibration/calibration_run.dart';
 import 'package:mobile_hearing_app/pages/developer/calibration_page.dart';
 import 'package:mobile_hearing_app/services/developer_settings.dart';
@@ -237,10 +236,6 @@ class _DeveloperScreenState extends State<DeveloperScreen> {
               _HeroChip(
                 icon: Icons.mic_none_rounded,
                 label: 'Noise ≤ $activeLimit dB',
-              ),
-              _HeroChip(
-                icon: Icons.graphic_eq_rounded,
-                label: showFs ? 'FS Battery ON' : 'FS Battery hidden',
               ),
             ],
           ),
@@ -565,50 +560,6 @@ class _DeveloperScreenState extends State<DeveloperScreen> {
                 ),
 
                 const SizedBox(height: 24),
-
-                // Section 4: Simulated Examples
-                DeveloperSectionHeader(
-                  title: 'Simulated Results — Example Data',
-                  accentColor: clinical.fsMode,
-                ),
-                const SizedBox(height: 6),
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 2),
-                  child: Text(
-                    'Interactive walkthroughs stay here and are never saved to assessment history.',
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: scheme.onSurfaceVariant,
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 10),
-                AccentCard(
-                  padding: const EdgeInsets.symmetric(vertical: 4),
-                  child: Material(
-                    type: MaterialType.transparency,
-                    child: Column(
-                      children: [
-                        for (int i = 0; i < TestMode.values.length; i++) ...[
-                          if (i > 0)
-                            Divider(
-                              height: 1,
-                              indent: 16,
-                              endIndent: 16,
-                              color: scheme.outlineVariant.withValues(
-                                alpha: 0.6,
-                              ),
-                            ),
-                          SimulationModeTile(
-                            mode: TestMode.values[i],
-                            clinical: clinical,
-                          ),
-                        ],
-                      ],
-                    ),
-                  ),
-                ),
-
-                const SizedBox(height: 28),
 
                 // Single Restore Defaults Button (automatically disabled if already default)
                 SizedBox(
