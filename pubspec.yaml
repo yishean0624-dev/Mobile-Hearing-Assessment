@@ -40,7 +40,8 @@ dependencies:
   path: ^1.9.1
   noise_meter: ^6.0.0
   permission_handler: ^12.0.1
-
+  excel: ^4.0.6
+  crypto: ^3.0.8
 dev_dependencies:
   flutter_test:
     sdk: flutter
@@ -65,6 +66,7 @@ flutter:
 
   assets:
     - assets/
+    - assets/audio/tones/
     - assets/images/
 
   # To add assets to your application, add an assets section, like this:

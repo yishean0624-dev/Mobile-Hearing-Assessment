@@ -6,18 +6,47 @@ import io.flutter.plugin.common.MethodChannel
 import android.media.AudioManager
 import android.media.AudioDeviceInfo
 import android.content.Context
+import android.content.Intent
+import android.app.Activity
+import kotlin.math.roundToInt
 
 class MainActivity : FlutterActivity() {
     private var ambientMicrophone: AmbientMicrophone? = null
+    private var exportResult: MethodChannel.Result? = null
+    private var exportBytes: ByteArray? = null
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "auricheck/calibration_export")
+            .setMethodCallHandler { call, result ->
+                if (call.method != "save") { result.notImplemented() }
+                else if (exportResult != null) { result.error("BUSY", "Export already open", null) }
+                else {
+                    val bytes = call.argument<ByteArray>("bytes")
+                    if (bytes == null) { result.error("DATA", "Missing workbook", null) }
+                    else {
+                        exportResult = result
+                        exportBytes = bytes
+                        try {
+                            startActivityForResult(Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
+                                addCategory(Intent.CATEGORY_OPENABLE)
+                                type = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+                                putExtra(Intent.EXTRA_TITLE, call.argument<String>("name") ?: "calibration.xlsx")
+                            }, 7401)
+                        } catch (e: Exception) {
+                            exportResult = null; exportBytes = null
+                            result.error("EXPORT", e.message, null)
+                        }
+                    }
+                }
+            }
         ambientMicrophone = AmbientMicrophone(this, flutterEngine.dartExecutor.binaryMessenger)
         val audio = getSystemService(Context.AUDIO_SERVICE) as AudioManager
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "auricheck/device_audio")
             .setMethodCallHandler { call, result ->
                 try {
                     when (call.method) {
+                        "phoneModel" -> result.success("${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL}")
                         "outputs" -> result.success(audio.getDevices(AudioManager.GET_DEVICES_OUTPUTS).mapNotNull {
                             val kind = when (it.type) {
                                 AudioDeviceInfo.TYPE_WIRED_HEADPHONES, AudioDeviceInfo.TYPE_WIRED_HEADSET -> "Wired"
@@ -35,12 +64,13 @@ class MainActivity : FlutterActivity() {
                             (android.os.Build.VERSION.SDK_INT >= 31 &&
                                 it.type == AudioDeviceInfo.TYPE_BLE_HEADSET)
                         })
+                        "volumeSteps" -> result.success(audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC))
                         "volume" -> result.success(audio.getStreamVolume(AudioManager.STREAM_MUSIC).toDouble() /
                             audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC))
                         "setVolume" -> {
                             val value = (call.arguments as Number).toDouble().coerceIn(0.0, 1.0)
                             audio.setStreamVolume(AudioManager.STREAM_MUSIC,
-                                (value * audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC)).toInt(), 0)
+                                (value * audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC)).roundToInt(), 0)
                             result.success(null)
                         }
                         else -> result.notImplemented()
@@ -52,8 +82,25 @@ class MainActivity : FlutterActivity() {
     }
 
     override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
+        exportResult?.error("CLOSED", "Export interrupted", null)
+        exportResult = null; exportBytes = null
         ambientMicrophone?.dispose()
         ambientMicrophone = null
         super.cleanUpFlutterEngine(flutterEngine)
+    }
+
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode != 7401) return
+        val pending = exportResult ?: return
+        val bytes = exportBytes
+        exportResult = null; exportBytes = null
+        if (resultCode != Activity.RESULT_OK) { pending.success(false); return }
+        try {
+            val uri = data?.data ?: throw IllegalStateException("Missing destination")
+            val output = contentResolver.openOutputStream(uri) ?: throw IllegalStateException("Cannot open destination")
+            output.use { it.write(bytes ?: throw IllegalStateException("Missing workbook")) }
+            pending.success(true)
+        } catch (e: Exception) { pending.error("EXPORT", e.message, null) }
     }
 }
