@@ -45,6 +45,7 @@ class ClinicalDropdown<T> extends StatelessWidget {
     this.clearTooltip = 'Clear selection',
     this.enabled = true,
     this.hasError = false,
+    this.showLeadingIcon = true,
   });
 
   final List<T> items;
@@ -81,6 +82,7 @@ class ClinicalDropdown<T> extends StatelessWidget {
   final String clearTooltip;
   final bool enabled;
   final bool hasError;
+  final bool showLeadingIcon;
 
   bool _matches(T a, T b) => itemEquals != null ? itemEquals!(a, b) : a == b;
 
@@ -165,33 +167,35 @@ class ClinicalDropdown<T> extends StatelessWidget {
           ),
           child: Row(
             children: [
-              if (hasValue && leadingBuilder != null)
-                leadingBuilder!(context, selected as T, true)
-              else if (isCompactFormField)
-                Icon(
-                  placeholderIcon,
-                  size: 22,
-                  color: hasValue ? scheme.primary : scheme.onSurfaceVariant,
-                )
-              else
-                Container(
-                  width: 36,
-                  height: 36,
-                  decoration: BoxDecoration(
-                    color: hasValue
-                        ? clinical.standardModeContainer
-                        : scheme.surfaceContainerLowest,
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  child: Icon(
+              if (showLeadingIcon) ...[
+                if (hasValue && leadingBuilder != null)
+                  leadingBuilder!(context, selected as T, true)
+                else if (isCompactFormField)
+                  Icon(
                     placeholderIcon,
-                    size: 18,
-                    color: hasValue
-                        ? clinical.standardMode
-                        : scheme.onSurfaceVariant,
+                    size: 22,
+                    color: hasValue ? scheme.primary : scheme.onSurfaceVariant,
+                  )
+                else
+                  Container(
+                    width: 36,
+                    height: 36,
+                    decoration: BoxDecoration(
+                      color: hasValue
+                          ? clinical.standardModeContainer
+                          : scheme.surfaceContainerLowest,
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: Icon(
+                      placeholderIcon,
+                      size: 18,
+                      color: hasValue
+                          ? clinical.standardMode
+                          : scheme.onSurfaceVariant,
+                    ),
                   ),
-                ),
-              const SizedBox(width: 12),
+                const SizedBox(width: 12),
+              ],
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,

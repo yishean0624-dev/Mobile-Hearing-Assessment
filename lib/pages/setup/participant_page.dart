@@ -31,6 +31,7 @@ class _ParticipantPageState extends State<ParticipantPage> {
   ParticipantGender? _gender;
   bool _loading = true, _saving = false;
   String? _error;
+  bool _loadFailed = false;
 
   @override
   void initState() {
@@ -52,6 +53,7 @@ class _ParticipantPageState extends State<ParticipantPage> {
           _profiles = profiles;
           _loading = false;
           _error = null;
+          _loadFailed = false;
         });
       }
     } catch (_) {
@@ -59,16 +61,30 @@ class _ParticipantPageState extends State<ParticipantPage> {
         setState(() {
           _loading = false;
           _error = 'Unable to load profiles. Please retry.';
+          _loadFailed = true;
         });
       }
     }
   }
 
   Future<void> _continue() async {
-    if (_saving || _error != null) return;
+    if (_saving || _loadFailed) return;
     final useSaved = _selected != null && !widget.editing;
-    if (!useSaved && (!_form.currentState!.validate() || _gender == null)) {
-      return;
+    if (!useSaved) {
+      final invalid = _form.currentState!.validateGranularly();
+      if (invalid.isNotEmpty) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) {
+            Scrollable.ensureVisible(
+              invalid.first.context,
+              duration: const Duration(milliseconds: 200),
+              alignment: .3,
+            );
+          }
+        });
+        return;
+      }
+      if (_gender == null) return;
     }
     setState(() => _saving = true);
     try {
@@ -235,38 +251,6 @@ class _ParticipantPageState extends State<ParticipantPage> {
                   const SizedBox(height: 16),
                 ],
 
-                if (_error != null) ...[
-                  Container(
-                    padding: const EdgeInsets.all(14),
-                    decoration: BoxDecoration(
-                      color: scheme.errorContainer.withValues(alpha: 0.45),
-                      borderRadius: BorderRadius.circular(14),
-                      border: Border.all(
-                        color: scheme.error.withValues(alpha: 0.35),
-                      ),
-                    ),
-                    child: Row(
-                      children: [
-                        Icon(Icons.error_outline_rounded, color: scheme.error),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Text(
-                            _error!,
-                            style: theme.textTheme.bodyMedium?.copyWith(
-                              color: scheme.onErrorContainer,
-                            ),
-                          ),
-                        ),
-                        TextButton(
-                          onPressed: _load,
-                          child: const Text('Retry'),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-                ],
-
                 // Intro Header Card
                 AccentCard(
                   accentGradient: clinical.brandGradient,
@@ -384,6 +368,17 @@ class _ParticipantPageState extends State<ParticipantPage> {
                 ],
 
                 // Read-only Selected Profile Summary OR New/Edit Form Card
+                if (_loadFailed)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 12),
+                    child: TextButton(
+                      onPressed: _load,
+                      child: Text(
+                        'Unable to load profiles. Tap to retry.',
+                        style: TextStyle(color: scheme.error),
+                      ),
+                    ),
+                  ),
                 SectionHeader(
                   title: readOnly ? 'SELECTED PROFILE' : 'PARTICIPANT DETAILS',
                   accentColor: clinical.standardMode,
@@ -501,6 +496,7 @@ class _ParticipantPageState extends State<ParticipantPage> {
                     padding: const EdgeInsets.all(20),
                     child: Form(
                       key: _form,
+                      autovalidateMode: AutovalidateMode.onUserInteraction,
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
@@ -552,6 +548,37 @@ class _ParticipantPageState extends State<ParticipantPage> {
 
                 const SizedBox(height: 26),
 
+                if (_error != null && !_loadFailed) ...[
+                  Container(
+                    padding: const EdgeInsets.all(14),
+                    decoration: BoxDecoration(
+                      color: scheme.errorContainer.withValues(alpha: 0.45),
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(
+                        color: scheme.error.withValues(alpha: 0.35),
+                      ),
+                    ),
+                    child: Row(
+                      children: [
+                        Icon(Icons.error_outline_rounded, color: scheme.error),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Text(
+                            _error!,
+                            style: theme.textTheme.bodyMedium?.copyWith(
+                              color: scheme.onErrorContainer,
+                            ),
+                          ),
+                        ),
+                        TextButton(
+                          onPressed: _loadFailed ? _load : _continue,
+                          child: const Text('Retry'),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                ],
                 GradientActionButton(
                   enabled: canSubmit,
                   loading: _saving,
