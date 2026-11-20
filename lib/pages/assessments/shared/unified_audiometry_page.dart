@@ -45,6 +45,8 @@ class _UnifiedAudiometryScreenState extends State<UnifiedAudiometryScreen>
   Map<String, dynamic> baselineNbL = {};
   Map<String, dynamic> baselineNbR = {};
   bool isPlaying = false;
+  bool _awaitingResponse = false;
+  StreamSubscription<void>? _toneCompletion;
   double vol = 0.4;
   int freq = 1000;
   bool left = true;
@@ -79,6 +81,12 @@ class _UnifiedAudiometryScreenState extends State<UnifiedAudiometryScreen>
     _audioSession = AssessmentAudioSession(
       widget.audio ?? AudioPlayersAssessmentAudio(),
     );
+    _toneCompletion = _audioSession.audio.toneCompleted.listen((_) {
+      if (!mounted) return;
+      final awaitingResponse = _awaitingResponse;
+      _stop();
+      setState(() => _awaitingResponse = awaitingResponse);
+    });
     _checkAssets();
     if (AssessmentSession.ready && !widget.simulation) {
       _headphonesConnected = false;
@@ -169,6 +177,7 @@ class _UnifiedAudiometryScreenState extends State<UnifiedAudiometryScreen>
     setState(() {
       _busy = true;
       _audioError = null;
+      _awaitingResponse = false;
       isPlaying = false;
       isPlayingSample = false;
       isPlayingSampleNoise = false;
@@ -302,28 +311,35 @@ class _UnifiedAudiometryScreenState extends State<UnifiedAudiometryScreen>
     final toneFile = widget.mode == TestMode.fsTest
         ? 'pulsed_tone_$freq.wav'
         : 'tone_$freq.wav';
-    _runAudio((isCurrent) async {
-      await _audioSession.audio.stop();
-      if (!isCurrent()) return;
-      if (isMasking) {
-        await _audioSession.audio.playMask(
-          noiseFile,
-          1.0,
-          maskBal,
+    _runAudio(
+      (isCurrent) async {
+        await _audioSession.audio.stop();
+        if (!isCurrent()) return;
+        if (isMasking) {
+          await _audioSession.audio.playMask(
+            noiseFile,
+            1.0,
+            maskBal,
+            isCurrent: isCurrent,
+          );
+          if (!isCurrent()) return;
+        }
+        await _audioSession.audio.playTone(
+          toneFile,
+          vol,
+          toneBal,
           isCurrent: isCurrent,
         );
-        if (!isCurrent()) return;
-      }
-      await _audioSession.audio.playTone(
-        toneFile,
-        vol,
-        toneBal,
-        isCurrent: isCurrent,
-      );
-    }, () => isPlaying = true);
+      },
+      () {
+        isPlaying = true;
+        _awaitingResponse = true;
+      },
+    );
   }
 
   void _stop() {
+    _awaitingResponse = false;
     ++_audioRequest;
     _playbackTimer?.cancel();
     unawaited(
@@ -350,7 +366,7 @@ class _UnifiedAudiometryScreenState extends State<UnifiedAudiometryScreen>
   /// Handles user confirmation of hearing the tone (A "Hit").
   /// Preserves the legacy normalized-volume staircase (not calibrated dB).
   void _yes() {
-    if (!isPlaying || _busy || _suspended) return;
+    if (!_awaitingResponse || _busy || _suspended) return;
     _stop();
     if (vol <= 0.01) {
       // Minimum volume reached; record as threshold.
@@ -369,7 +385,7 @@ class _UnifiedAudiometryScreenState extends State<UnifiedAudiometryScreen>
 
   /// Handles a user's failure to hear the tone (A "Miss").
   void _no() {
-    if (!isPlaying || _busy || _suspended) return;
+    if (!_awaitingResponse || _busy || _suspended) return;
     _stop();
     if (vol >= 1.0) {
       // Maximum volume reached; record as threshold to prevent infinite loops.
@@ -601,6 +617,7 @@ class _UnifiedAudiometryScreenState extends State<UnifiedAudiometryScreen>
 
   @override
   void dispose() {
+    unawaited(_toneCompletion?.cancel());
     _connectionTimer?.cancel();
     ++_audioRequest;
     WidgetsBinding.instance.removeObserver(this);
@@ -655,6 +672,11 @@ class _UnifiedAudiometryScreenState extends State<UnifiedAudiometryScreen>
       ),
       body: Column(
         children: [
+          TextButton.icon(
+            onPressed: _stop,
+            icon: const Icon(Icons.stop_circle_outlined),
+            label: const Text('Stop audio'),
+          ),
           if (widget.simulation)
             const Text(
               'Simulation — Skip fills example values. Results are not saved to history.',
@@ -834,10 +856,7 @@ class _UnifiedAudiometryScreenState extends State<UnifiedAudiometryScreen>
                 minimumSize: const Size(double.infinity, 60),
               ),
               onPressed:
-                  !_assetsReady ||
-                      _busy ||
-                      _suspended ||
-                      !_headphonesConnected
+                  !_assetsReady || _busy || _suspended || !_headphonesConnected
                   ? null
                   : _startRealTest,
               child: Text(
@@ -956,7 +975,11 @@ class _UnifiedAudiometryScreenState extends State<UnifiedAudiometryScreen>
           ),
           const SizedBox(height: 20),
           Text(
-            isPlaying ? t('playing_tone') : t('preparing'),
+            isPlaying
+                ? t('playing_tone')
+                : (_awaitingResponse
+                      ? 'Tone finished. Did you hear it?'
+                      : t('preparing')),
             style: TextStyle(color: Colors.grey.shade600, fontSize: 16),
           ),
           const SizedBox(height: 5),
@@ -970,7 +993,9 @@ class _UnifiedAudiometryScreenState extends State<UnifiedAudiometryScreen>
             children: [
               Expanded(
                 child: ElevatedButton(
-                  onPressed: isPlaying && !_busy && !_suspended ? _no : null,
+                  onPressed: _awaitingResponse && !_busy && !_suspended
+                      ? _no
+                      : null,
                   style: ElevatedButton.styleFrom(
                     backgroundColor: Colors.red.shade50,
                     foregroundColor: Colors.red,
@@ -982,7 +1007,9 @@ class _UnifiedAudiometryScreenState extends State<UnifiedAudiometryScreen>
               const SizedBox(width: 20),
               Expanded(
                 child: ElevatedButton(
-                  onPressed: isPlaying && !_busy && !_suspended ? _yes : null,
+                  onPressed: _awaitingResponse && !_busy && !_suspended
+                      ? _yes
+                      : null,
                   style: ElevatedButton.styleFrom(
                     backgroundColor: tCol,
                     foregroundColor: Colors.white,

@@ -4,6 +4,11 @@ import 'package:mobile_hearing_app/logic/assessment_shared/test_mode.dart';
 
 /// Existing stimulus names only. This does not generate or validate stimuli.
 class AssessmentAssets {
+  /// Player paths omit Flutter's assets/ prefix.
+  static String playerPath(String file) =>
+      file.startsWith('tone_') ? 'audio/tones/$file' : file;
+
+  static String bundlePath(String file) => 'assets/${playerPath(file)}';
   static List<String> requiredFor(TestMode mode) {
     final frequencies = mode == TestMode.standard
         ? [250, 500, 1000, 1500, 2000, 3000, 4000, 6000, 8000]
@@ -25,7 +30,7 @@ class AssessmentAssets {
     final missing = <String>[];
     for (final file in requiredFor(mode)) {
       try {
-        final data = await assets.load('assets/$file');
+        final data = await assets.load(bundlePath(file));
         if (data.lengthInBytes == 0) missing.add(file);
       } catch (_) {
         missing.add(file);

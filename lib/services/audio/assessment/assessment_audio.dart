@@ -1,6 +1,8 @@
 import 'package:audioplayers/audioplayers.dart';
+import 'package:mobile_hearing_app/services/audio/assessment/assessment_assets.dart';
 
 abstract class AssessmentAudio {
+  Stream<void> get toneCompleted;
   Future<void> initialize();
   Future<void> playTone(
     String file,
@@ -21,10 +23,12 @@ abstract class AssessmentAudio {
 class AudioPlayersAssessmentAudio implements AssessmentAudio {
   final AudioPlayer _tone = AudioPlayer();
   final AudioPlayer _mask = AudioPlayer();
+  @override
+  Stream<void> get toneCompleted => _tone.onPlayerComplete;
 
   @override
   Future<void> initialize() async {
-    await _tone.setReleaseMode(ReleaseMode.loop);
+    await _tone.setReleaseMode(ReleaseMode.stop);
     await _mask.setReleaseMode(ReleaseMode.loop);
   }
 
@@ -37,7 +41,10 @@ class AudioPlayersAssessmentAudio implements AssessmentAudio {
   }) async {
     await _tone.setBalance(balance);
     if (isCurrent != null && !isCurrent()) return;
-    await _tone.play(AssetSource(file), volume: volume);
+    await _tone.play(
+      AssetSource(AssessmentAssets.playerPath(file)),
+      volume: volume,
+    );
   }
 
   @override
