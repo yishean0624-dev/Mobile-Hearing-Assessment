@@ -366,13 +366,6 @@ class _DeveloperScreenState extends State<DeveloperScreen> {
               children: [
                 _buildHeroCard(theme, scheme, clinical),
 
-                if (isSimActive) ...[
-                  const SizedBox(height: 14),
-                  const SimulationBanner(
-                    message: 'Simulation mode is active. Assessments use the normal screens with Skip buttons and do not save records.',
-                  ),
-                ],
-
                 const SizedBox(height: 24),
 
                 // Section 1: Lab Tone Calibration

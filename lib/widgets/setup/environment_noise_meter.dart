@@ -77,12 +77,15 @@ class EnvironmentNoiseMeter extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(width: 8),
-                  Text(
-                    statusLabel,
-                    style: theme.textTheme.labelSmall?.copyWith(
-                      color: activeColor,
-                      fontWeight: FontWeight.w800,
-                      letterSpacing: 0.8,
+                  Flexible(
+                    child: Text(
+                      statusLabel,
+                      textAlign: TextAlign.center,
+                      style: theme.textTheme.labelSmall?.copyWith(
+                        color: activeColor,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: 0.8,
+                      ),
                     ),
                   ),
                 ],
@@ -161,13 +164,18 @@ class EnvironmentNoiseMeter extends StatelessWidget {
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Text(
-                      complete ? 'Quiet check passed' : 'Quiet stability timer',
-                      style: theme.textTheme.labelMedium?.copyWith(
-                        color: scheme.onSurfaceVariant,
-                        fontWeight: FontWeight.w600,
+                    Flexible(
+                      child: Text(
+                        complete
+                            ? 'Quiet check passed'
+                            : 'Quiet stability timer',
+                        style: theme.textTheme.labelMedium?.copyWith(
+                          color: scheme.onSurfaceVariant,
+                          fontWeight: FontWeight.w600,
+                        ),
                       ),
                     ),
+                    const SizedBox(width: 8),
                     Text(
                       complete
                           ? '5.0s / 5.0s'

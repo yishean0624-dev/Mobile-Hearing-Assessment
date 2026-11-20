@@ -81,16 +81,24 @@ class _HistoryTabState extends State<HistoryTab> {
 
     final entries = groups.entries.toList()
       ..sort((a, b) {
-        final aLatest = a.value.map(_resultTime).whereType<DateTime>().fold<int>(
-          0,
-          (maxMs, dt) =>
-              dt.millisecondsSinceEpoch > maxMs ? dt.millisecondsSinceEpoch : maxMs,
-        );
-        final bLatest = b.value.map(_resultTime).whereType<DateTime>().fold<int>(
-          0,
-          (maxMs, dt) =>
-              dt.millisecondsSinceEpoch > maxMs ? dt.millisecondsSinceEpoch : maxMs,
-        );
+        final aLatest = a.value
+            .map(_resultTime)
+            .whereType<DateTime>()
+            .fold<int>(
+              0,
+              (maxMs, dt) => dt.millisecondsSinceEpoch > maxMs
+                  ? dt.millisecondsSinceEpoch
+                  : maxMs,
+            );
+        final bLatest = b.value
+            .map(_resultTime)
+            .whereType<DateTime>()
+            .fold<int>(
+              0,
+              (maxMs, dt) => dt.millisecondsSinceEpoch > maxMs
+                  ? dt.millisecondsSinceEpoch
+                  : maxMs,
+            );
         return bLatest.compareTo(aLatest);
       });
 
@@ -243,7 +251,7 @@ class _EmptyHistoryView extends StatelessWidget {
                 ),
                 const SizedBox(height: 18),
                 Text(
-                  grouped ? 'No history yet' : 'No tests yet',
+                  'No test yet',
                   textAlign: TextAlign.center,
                   style: theme.textTheme.titleMedium?.copyWith(
                     fontWeight: FontWeight.w800,
@@ -328,7 +336,8 @@ class _ParticipantHistoryCard extends StatelessWidget {
                       children: [
                         MetaTag(
                           icon: Icons.assessment_outlined,
-                          label: '$testCount ${testCount == 1 ? 'test' : 'tests'}',
+                          label:
+                              '$testCount ${testCount == 1 ? 'test' : 'tests'}',
                         ),
                         if (participant != null) ...[
                           MetaTag(
@@ -409,7 +418,9 @@ class _TestRecordCard extends StatelessWidget {
           )
         : palette.brandGradient;
 
-    final iconBg = isFs ? palette.fsModeContainer : palette.standardModeContainer;
+    final iconBg = isFs
+        ? palette.fsModeContainer
+        : palette.standardModeContainer;
     final iconColor = isFs ? palette.fsMode : palette.standardMode;
     final badgeFg = isFs
         ? palette.onFsModeContainer
@@ -505,15 +516,9 @@ class _TrailingArrow extends StatelessWidget {
       decoration: BoxDecoration(
         color: scheme.surfaceContainerLow,
         shape: BoxShape.circle,
-        border: Border.all(
-          color: scheme.outlineVariant.withValues(alpha: 0.6),
-        ),
+        border: Border.all(color: scheme.outlineVariant.withValues(alpha: 0.6)),
       ),
-      child: Icon(
-        Icons.arrow_forward_rounded,
-        color: color,
-        size: 17,
-      ),
+      child: Icon(Icons.arrow_forward_rounded, color: color, size: 17),
     );
   }
 }
