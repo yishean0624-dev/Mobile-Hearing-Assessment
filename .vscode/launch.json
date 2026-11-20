@@ -2,7 +2,7 @@
   "version": "0.2.0",
   "configurations": [
     {
-      "name": "Flutter: Run and Debug",
+      "name": "Flutter: Start",
       "type": "dart",
       "console": "terminal",
       "request": "launch",
@@ -10,7 +10,7 @@
       "flutterMode": "debug"
     },
     {
-      "name": "Flutter: Attach to Running App",
+      "name": "Flutter: Reconnect",
       "type": "dart",
       "request": "attach",
       "flutterMode": "debug"
