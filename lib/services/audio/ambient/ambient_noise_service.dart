@@ -130,9 +130,8 @@ class AmbientNoiseService {
           }
         },
         onError: (Object error) => fail(
-          error is PlatformException
-              ? error.message ??
-                    'Microphone unavailable. Check permission and retry.'
+          error is PlatformException && error.code == 'INPUT_CHANGED'
+              ? 'The microphone could not be confirmed. Select it again and retry.'
               : 'Microphone unavailable. Check permission and retry.',
         ),
         onDone: () => fail('The microphone stopped. Please retry.'),

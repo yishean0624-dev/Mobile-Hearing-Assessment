@@ -135,7 +135,7 @@ class EnvironmentNoiseMeter extends StatelessWidget {
                 ),
               ),
               child: Text(
-                hasReading ? reading!.toStringAsFixed(0) : '--',
+                hasReading ? '${reading!.toStringAsFixed(0)} dB' : '-- dB',
                 textAlign: TextAlign.center,
                 style: theme.textTheme.headlineMedium?.copyWith(
                   fontWeight: FontWeight.w800,
@@ -145,6 +145,14 @@ class EnvironmentNoiseMeter extends StatelessWidget {
               ),
             ),
 
+            const SizedBox(height: 6),
+            Text(
+              'Uncalibrated microphone reading',
+              textAlign: TextAlign.center,
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: scheme.onSurfaceVariant,
+              ),
+            ),
             const SizedBox(height: 18),
 
             // 5-Second Quiet Countdown Bar
