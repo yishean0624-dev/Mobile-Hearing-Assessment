@@ -80,8 +80,7 @@ class CalibrationOverviewCard extends StatelessWidget {
         theme.extension<ClinicalPalette>() ?? ClinicalPalette.light;
 
     return AccentCard(
-      accentGradient: clinical.brandGradient,
-      padding: const EdgeInsets.all(18),
+      padding: const EdgeInsets.all(16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -91,8 +90,9 @@ class CalibrationOverviewCard extends StatelessWidget {
                 icon: Icons.checklist_rounded,
                 iconColor: clinical.standardMode,
                 backgroundColor: clinical.standardModeContainer,
+                size: 34,
               ),
-              const SizedBox(width: 12),
+              const SizedBox(width: 10),
               Expanded(
                 child: Text(
                   'Before You Begin',
@@ -104,7 +104,7 @@ class CalibrationOverviewCard extends StatelessWidget {
               ),
             ],
           ),
-          const SizedBox(height: 14),
+          const SizedBox(height: 12),
           const _PrepChecklistRow(
             number: '1',
             text: 'Fit the left earphone to the ear simulator first.',
@@ -113,33 +113,7 @@ class CalibrationOverviewCard extends StatelessWidget {
           const _PrepChecklistRow(
             number: '2',
             text:
-                'Set the phone media volume now; it will be recorded and kept fixed.',
-          ),
-          Divider(
-            height: 24,
-            color: scheme.outlineVariant.withValues(alpha: 0.6),
-          ),
-          _OverviewTestRow(
-            label: 'Test 1 · Pure Tone',
-            countLabel: '180 readings (L → R)',
-            icon: Icons.graphic_eq_rounded,
-            accentColor: clinical.standardMode,
-            containerColor: clinical.standardModeContainer,
-          ),
-          const SizedBox(height: 8),
-          _OverviewTestRow(
-            label: 'Test 2 · Masking Noise',
-            countLabel: '180 readings (L → R)',
-            icon: Icons.blur_on_rounded,
-            accentColor: clinical.fsMode,
-            containerColor: clinical.fsModeContainer,
-          ),
-          const SizedBox(height: 12),
-          Text(
-            '360 readings total · 250–8000 Hz · Est. 30–60+ min',
-            style: theme.textTheme.bodySmall?.copyWith(
-              color: scheme.onSurfaceVariant,
-            ),
+                'Set phone media volume now — it stays fixed across 360 readings (180 pure tone, then 180 masking, 250–8000 Hz).',
           ),
         ],
       ),
@@ -191,67 +165,6 @@ class _PrepChecklistRow extends StatelessWidget {
           ),
         ),
       ],
-    );
-  }
-}
-
-class _OverviewTestRow extends StatelessWidget {
-  const _OverviewTestRow({
-    required this.label,
-    required this.countLabel,
-    required this.icon,
-    required this.accentColor,
-    required this.containerColor,
-  });
-
-  final String label;
-  final String countLabel;
-  final IconData icon;
-  final Color accentColor;
-  final Color containerColor;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-      decoration: BoxDecoration(
-        color: containerColor.withValues(alpha: 0.45),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: accentColor.withValues(alpha: 0.2)),
-      ),
-      child: Row(
-        children: [
-          Icon(icon, size: 17, color: accentColor),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Wrap(
-              alignment: WrapAlignment.spaceBetween,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              spacing: 8,
-              runSpacing: 2,
-              children: [
-                Text(
-                  label,
-                  style: theme.textTheme.labelLarge?.copyWith(
-                    fontWeight: FontWeight.w800,
-                    color: scheme.onSurface,
-                  ),
-                ),
-                Text(
-                  countLabel,
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: scheme.onSurfaceVariant,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
     );
   }
 }
@@ -346,7 +259,6 @@ class CalibrationProgressCard extends StatelessWidget {
 
     final savedCount = run.readings.length;
     final progress = savedCount / run.totalCount;
-    final percent = (progress * 100).round();
     final isComplete = savedCount >= run.totalCount;
     final activeIndex = currentIndex ?? run.nextIndex;
     final inMasking =
@@ -355,74 +267,49 @@ class CalibrationProgressCard extends StatelessWidget {
         CalibrationRun.isMasking(activeIndex);
 
     final toneLeft = run.readings.keys
-        .where((i) => !CalibrationRun.isMasking(i) && CalibrationRun.ear(i) == 'Left')
+        .where(
+          (i) => !CalibrationRun.isMasking(i) && CalibrationRun.ear(i) == 'Left',
+        )
         .length;
     final toneRight = run.readings.keys
-        .where((i) => !CalibrationRun.isMasking(i) && CalibrationRun.ear(i) == 'Right')
+        .where(
+          (i) =>
+              !CalibrationRun.isMasking(i) && CalibrationRun.ear(i) == 'Right',
+        )
         .length;
     final toneCount = toneLeft + toneRight;
-
-    final maskLeft = run.readings.keys
-        .where((i) => CalibrationRun.isMasking(i) && CalibrationRun.ear(i) == 'Left')
-        .length;
-    final maskRight = run.readings.keys
-        .where((i) => CalibrationRun.isMasking(i) && CalibrationRun.ear(i) == 'Right')
-        .length;
-    final maskCount = maskLeft + maskRight;
+    final maskCount = run.readings.keys.where(CalibrationRun.isMasking).length;
 
     return AccentCard(
-      padding: const EdgeInsets.all(18),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Row(
             children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Session Progress',
-                      style: theme.textTheme.titleSmall?.copyWith(
-                        fontWeight: FontWeight.w800,
-                        color: scheme.onSurface,
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      '$savedCount / ${run.totalCount} readings saved · Volume ${(run.mediaVolume * 100).round()}%',
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: scheme.onSurfaceVariant,
-                      ),
-                    ),
-                  ],
+              Text(
+                '$savedCount / ${run.totalCount} saved',
+                style: theme.textTheme.labelLarge?.copyWith(
+                  fontWeight: FontWeight.w800,
+                  color: scheme.onSurface,
                 ),
               ),
-              const SizedBox(width: 10),
-              StatusTag(
-                label: isComplete ? 'Complete' : '$percent%',
-                icon: isComplete
-                    ? Icons.check_circle_rounded
-                    : Icons.donut_large_rounded,
-                bg: isComplete
-                    ? clinical.standardModeContainer
-                    : (inMasking
-                          ? clinical.fsModeContainer
-                          : clinical.standardModeContainer),
-                fg: isComplete
-                    ? clinical.onStandardModeContainer
-                    : (inMasking
-                          ? clinical.onFsModeContainer
-                          : clinical.onStandardModeContainer),
+              const Spacer(),
+              Text(
+                'Vol ${(run.mediaVolume * 100).round()}%',
+                style: theme.textTheme.labelMedium?.copyWith(
+                  color: scheme.onSurfaceVariant,
+                  fontWeight: FontWeight.w700,
+                ),
               ),
             ],
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 8),
           ClipRRect(
             borderRadius: BorderRadius.circular(8),
             child: LinearProgressIndicator(
               value: progress,
-              minHeight: 8,
+              minHeight: 6,
               backgroundColor: scheme.surfaceContainerHigh,
               valueColor: AlwaysStoppedAnimation<Color>(
                 isComplete
@@ -431,259 +318,14 @@ class CalibrationProgressCard extends StatelessWidget {
               ),
             ),
           ),
-          const SizedBox(height: 14),
-          if (run.includesMasking) ...[
-            _PhaseProgressRow(
-              title: 'Test 1 · Pure Tone',
-              icon: Icons.graphic_eq_rounded,
-              count: toneCount,
-              total: 180,
-              earBreakdown: 'Left $toneLeft/90 · Right $toneRight/90',
-              isActive: !isComplete && !inMasking,
-              isDone: toneCount >= 180,
-              accentColor: clinical.standardMode,
-              containerColor: clinical.standardModeContainer,
-              onContainerColor: clinical.onStandardModeContainer,
-            ),
-            const SizedBox(height: 8),
-            _PhaseProgressRow(
-              title: 'Test 2 · Masking Noise',
-              icon: Icons.blur_on_rounded,
-              count: maskCount,
-              total: 180,
-              earBreakdown: 'Left $maskLeft/90 · Right $maskRight/90',
-              isActive: !isComplete && inMasking,
-              isDone: maskCount >= 180,
-              accentColor: clinical.fsMode,
-              containerColor: clinical.fsModeContainer,
-              onContainerColor: clinical.onFsModeContainer,
-            ),
-          ] else
-            Row(
-              children: [
-                Expanded(
-                  child: _EarSummaryTile(
-                    label: 'Left Ear',
-                    count: toneLeft,
-                    total: 90,
-                    isActive: !isComplete && CalibrationRun.ear(activeIndex) == 'Left',
-                    accentColor: clinical.standardMode,
-                    containerColor: clinical.standardModeContainer,
-                    onContainerColor: clinical.onStandardModeContainer,
-                  ),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: _EarSummaryTile(
-                    label: 'Right Ear',
-                    count: toneRight,
-                    total: 90,
-                    isActive: !isComplete && CalibrationRun.ear(activeIndex) == 'Right',
-                    accentColor: clinical.fsMode,
-                    containerColor: clinical.fsModeContainer,
-                    onContainerColor: clinical.onFsModeContainer,
-                  ),
-                ),
-              ],
-            ),
-        ],
-      ),
-    );
-  }
-}
-
-class _PhaseProgressRow extends StatelessWidget {
-  const _PhaseProgressRow({
-    required this.title,
-    required this.icon,
-    required this.count,
-    required this.total,
-    required this.earBreakdown,
-    required this.isActive,
-    required this.isDone,
-    required this.accentColor,
-    required this.containerColor,
-    required this.onContainerColor,
-  });
-
-  final String title;
-  final IconData icon;
-  final int count;
-  final int total;
-  final String earBreakdown;
-  final bool isActive;
-  final bool isDone;
-  final Color accentColor;
-  final Color containerColor;
-  final Color onContainerColor;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-    final stateLabel = isActive
-        ? 'Current'
-        : isDone
-        ? 'Done'
-        : 'Up next';
-
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-      decoration: BoxDecoration(
-        color: isActive
-            ? containerColor.withValues(alpha: 0.52)
-            : scheme.surfaceContainerLow,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(
-          color: isActive
-              ? accentColor.withValues(alpha: 0.7)
-              : scheme.outlineVariant.withValues(alpha: 0.55),
-          width: isActive ? 1.5 : 1,
-        ),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Icon(
-                icon,
-                size: 16,
-                color: isActive ? accentColor : scheme.onSurfaceVariant,
-              ),
-              const SizedBox(width: 7),
-              Expanded(
-                child: Text(
-                  title,
-                  style: theme.textTheme.labelLarge?.copyWith(
-                    fontWeight: FontWeight.w800,
-                    color: scheme.onSurface,
-                  ),
-                ),
-              ),
-              const SizedBox(width: 8),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                decoration: BoxDecoration(
-                  color: isActive
-                      ? accentColor
-                      : isDone
-                      ? containerColor
-                      : scheme.surfaceContainerHighest,
-                  borderRadius: BorderRadius.circular(999),
-                ),
-                child: Text(
-                  stateLabel,
-                  style: theme.textTheme.labelSmall?.copyWith(
-                    fontSize: 10.5,
-                    fontWeight: FontWeight.w700,
-                    color: isActive
-                        ? Colors.white
-                        : isDone
-                        ? onContainerColor
-                        : scheme.onSurfaceVariant,
-                  ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          ClipRRect(
-            borderRadius: BorderRadius.circular(4),
-            child: LinearProgressIndicator(
-              value: count / total,
-              minHeight: 5,
-              backgroundColor: scheme.surfaceContainerHighest,
-              valueColor: AlwaysStoppedAnimation<Color>(accentColor),
-            ),
-          ),
           const SizedBox(height: 6),
-          Row(
-            children: [
-              Text(
-                '$count/$total',
-                style: theme.textTheme.labelSmall?.copyWith(
-                  fontWeight: FontWeight.w800,
-                  color: isActive ? onContainerColor : scheme.onSurface,
-                ),
-              ),
-              const Spacer(),
-              Text(
-                earBreakdown,
-                style: theme.textTheme.labelSmall?.copyWith(
-                  color: scheme.onSurfaceVariant,
-                ),
-              ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _EarSummaryTile extends StatelessWidget {
-  const _EarSummaryTile({
-    required this.label,
-    required this.count,
-    required this.total,
-    required this.isActive,
-    required this.accentColor,
-    required this.containerColor,
-    required this.onContainerColor,
-  });
-
-  final String label;
-  final int count;
-  final int total;
-  final bool isActive;
-  final Color accentColor;
-  final Color containerColor;
-  final Color onContainerColor;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-      decoration: BoxDecoration(
-        color: isActive
-            ? containerColor.withValues(alpha: 0.5)
-            : scheme.surfaceContainerLow,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(
-          color: isActive
-              ? accentColor.withValues(alpha: 0.65)
-              : scheme.outlineVariant.withValues(alpha: 0.55),
-          width: isActive ? 1.5 : 1,
-        ),
-      ),
-      child: Row(
-        children: [
-          Icon(
-            Icons.hearing_rounded,
-            size: 16,
-            color: isActive ? accentColor : scheme.onSurfaceVariant,
-          ),
-          const SizedBox(width: 6),
-          Expanded(
-            child: Text(
-              label,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: theme.textTheme.labelMedium?.copyWith(
-                fontWeight: FontWeight.w700,
-                color: isActive ? onContainerColor : scheme.onSurface,
-              ),
-            ),
-          ),
           Text(
-            '$count/$total',
-            style: theme.textTheme.labelMedium?.copyWith(
-              fontWeight: FontWeight.w800,
-              color: isActive ? onContainerColor : scheme.onSurfaceVariant,
+            run.includesMasking
+                ? 'Tone $toneCount/180 · Masking $maskCount/180'
+                : 'Left $toneLeft/90 · Right $toneRight/90',
+            style: theme.textTheme.labelSmall?.copyWith(
+              color: scheme.onSurfaceVariant,
+              fontWeight: FontWeight.w600,
             ),
           ),
         ],
@@ -709,60 +351,50 @@ class CalibrationVolumeLevelBar extends StatelessWidget {
     final volumeStep = (stepIndex % 10) + 1;
     final volume = CalibrationRun.volume(stepIndex);
 
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-      decoration: BoxDecoration(
-        color: scheme.surfaceContainerLow,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(
-          color: scheme.outlineVariant.withValues(alpha: 0.65),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Icon(Icons.volume_up_rounded, size: 16, color: accentColor),
+            const SizedBox(width: 6),
+            Text(
+              'App level ${volume.toStringAsFixed(2)}',
+              style: theme.textTheme.labelLarge?.copyWith(
+                fontWeight: FontWeight.w700,
+                color: scheme.onSurface,
+              ),
+            ),
+            const Spacer(),
+            Text(
+              '$volumeStep / 10',
+              style: theme.textTheme.labelSmall?.copyWith(
+                color: scheme.onSurfaceVariant,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ],
         ),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Icon(Icons.volume_up_rounded, size: 17, color: accentColor),
-              const SizedBox(width: 6),
-              Text(
-                'App volume ${volume.toStringAsFixed(2)}',
-                style: theme.textTheme.labelLarge?.copyWith(
-                  fontWeight: FontWeight.w700,
-                  color: scheme.onSurface,
-                ),
-              ),
-              const Spacer(),
-              Text(
-                'Level $volumeStep of 10',
-                style: theme.textTheme.labelSmall?.copyWith(
-                  color: scheme.onSurfaceVariant,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          Row(
-            children: [
-              for (var i = 1; i <= 10; i++) ...[
-                if (i > 1) const SizedBox(width: 4),
-                Expanded(
-                  child: Container(
-                    height: 6,
-                    decoration: BoxDecoration(
-                      color: i <= volumeStep
-                          ? accentColor
-                          : scheme.surfaceContainerHighest,
-                      borderRadius: BorderRadius.circular(4),
-                    ),
+        const SizedBox(height: 6),
+        Row(
+          children: [
+            for (var i = 1; i <= 10; i++) ...[
+              if (i > 1) const SizedBox(width: 4),
+              Expanded(
+                child: Container(
+                  height: 6,
+                  decoration: BoxDecoration(
+                    color: i <= volumeStep
+                        ? accentColor
+                        : scheme.surfaceContainerHighest,
+                    borderRadius: BorderRadius.circular(4),
                   ),
                 ),
-              ],
+              ),
             ],
-          ),
-        ],
-      ),
+          ],
+        ),
+      ],
     );
   }
 }

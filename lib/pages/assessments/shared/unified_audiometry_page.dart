@@ -820,7 +820,11 @@ class _UnifiedAudiometryScreenState extends State<UnifiedAudiometryScreen>
       );
     }
     bool isFs = widget.mode == TestMode.fsTest;
-    Color pCol = isFs ? Colors.purple : Colors.blue;
+    final clinical =
+        Theme.of(context).extension<ClinicalPalette>() ?? ClinicalPalette.light;
+    Color pCol = isFs ? clinical.fsMode : clinical.standardMode;
+    final canPlaySample =
+        _assetsReady && !_busy && !_suspended && _headphonesConnected;
 
     return Center(
       child: Column(
@@ -849,86 +853,37 @@ class _UnifiedAudiometryScreenState extends State<UnifiedAudiometryScreen>
             child: isFs
                 ? Column(
                     children: [
-                      ElevatedButton.icon(
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: isPlayingSample
-                              ? Colors.red.shade50
-                              : Colors.purple.shade50,
-                          foregroundColor: isPlayingSample
-                              ? Colors.red
-                              : Colors.purple,
-                          minimumSize: const Size(double.infinity, 50),
-                        ),
-                        icon: Icon(
-                          isPlayingSample ? Icons.stop : Icons.volume_up,
-                        ),
-                        label: Text(
-                          isPlayingSample ? t('stop_sample') : t('play_sample'),
-                        ),
-                        onPressed:
-                            !_assetsReady ||
-                                _busy ||
-                                _suspended ||
-                                !_headphonesConnected
-                            ? null
-                            : (isPlayingSample ? _stopSample : _playSample),
+                      TonePlaybackButton(
+                        playing: isPlayingSample,
+                        enabled: canPlaySample,
+                        playLabel: t('play_sample'),
+                        stopLabel: t('stop_sample'),
+                        idleBackgroundColor: clinical.fsModeContainer,
+                        idleForegroundColor: clinical.onFsModeContainer,
+                        onPlay: _playSample,
+                        onStop: _stopSample,
                       ),
                       const SizedBox(height: 12),
-                      ElevatedButton.icon(
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: isPlayingSampleNoise
-                              ? Colors.red.shade50
-                              : Colors.purple.shade50,
-                          foregroundColor: isPlayingSampleNoise
-                              ? Colors.red
-                              : Colors.purple,
-                          minimumSize: const Size(double.infinity, 50),
-                        ),
-                        icon: Icon(
-                          isPlayingSampleNoise ? Icons.stop : Icons.blur_on,
-                        ),
-                        label: Text(
-                          isPlayingSampleNoise
-                              ? "Stop Sample Noise"
-                              : "Play Sample Noise",
-                        ),
-                        onPressed:
-                            !_assetsReady ||
-                                _busy ||
-                                _suspended ||
-                                !_headphonesConnected
-                            ? null
-                            : (isPlayingSampleNoise
-                                  ? _stopSampleNoise
-                                  : _playSampleNoise),
+                      TonePlaybackButton(
+                        playing: isPlayingSampleNoise,
+                        enabled: canPlaySample,
+                        playLabel: 'Play Sample Noise',
+                        stopLabel: 'Stop Sample Noise',
+                        playIcon: Icons.blur_on_rounded,
+                        idleBackgroundColor: clinical.fsModeContainer,
+                        idleForegroundColor: clinical.onFsModeContainer,
+                        onPlay: _playSampleNoise,
+                        onStop: _stopSampleNoise,
                       ),
                     ],
                   )
-                : ElevatedButton.icon(
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: isPlayingSample
-                          ? Colors.red.shade50
-                          : Colors.blue.shade50,
-                      foregroundColor: isPlayingSample
-                          ? Colors.red
-                          : Colors.blue,
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 30,
-                        vertical: 15,
-                      ),
-                    ),
-                    icon: Icon(isPlayingSample ? Icons.stop : Icons.play_arrow),
-                    label: Text(
-                      isPlayingSample ? t('stop_sample') : t('play_sample'),
-                      style: const TextStyle(fontSize: 18),
-                    ),
-                    onPressed:
-                        !_assetsReady ||
-                            _busy ||
-                            _suspended ||
-                            !_headphonesConnected
-                        ? null
-                        : (isPlayingSample ? _stopSample : _playSample),
+                : TonePlaybackButton(
+                    playing: isPlayingSample || _busy,
+                    enabled: canPlaySample,
+                    playLabel: t('play_sample'),
+                    stopLabel: t('stop_sample'),
+                    onPlay: _playSample,
+                    onStop: _stopSample,
                   ),
           ),
           const SizedBox(height: 40),

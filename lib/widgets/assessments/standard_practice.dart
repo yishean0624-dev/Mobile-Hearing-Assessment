@@ -341,31 +341,11 @@ class _StandardPracticeState extends State<StandardPractice> {
                       const SizedBox(height: 14),
                       Container(
                         key: _playSampleKey,
-                        child: FilledButton.icon(
-                          onPressed: widget.playing
-                              ? widget.onStop
-                              : (widget.ready ? widget.onPlay : null),
-                          style: FilledButton.styleFrom(
-                            backgroundColor: widget.playing
-                                ? scheme.errorContainer
-                                : palette.standardModeContainer,
-                            foregroundColor: widget.playing
-                                ? scheme.onErrorContainer
-                                : palette.onStandardModeContainer,
-                            minimumSize: const Size.fromHeight(50),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(12),
-                            ),
-                          ),
-                          icon: Icon(
-                            widget.playing
-                                ? Icons.stop_rounded
-                                : Icons.play_arrow_rounded,
-                          ),
-                          label: Text(
-                            widget.playing ? 'Stop sample' : 'Play sample',
-                            style: const TextStyle(fontWeight: FontWeight.w700),
-                          ),
+                        child: TonePlaybackButton(
+                          playing: widget.playing,
+                          enabled: widget.ready,
+                          onPlay: widget.onPlay,
+                          onStop: widget.onStop,
                         ),
                       ),
                       const SizedBox(height: 10),

@@ -15,7 +15,9 @@ import 'package:mobile_hearing_app/widgets/setup/setup_progress.dart';
 import 'package:mobile_hearing_app/widgets/shared/clinical_ui_components.dart';
 
 class HeadphoneSetupPage extends StatefulWidget {
-  const HeadphoneSetupPage({super.key});
+  const HeadphoneSetupPage({super.key, this.audio});
+
+  final AssessmentAudio? audio;
 
   @override
   State<HeadphoneSetupPage> createState() => _HeadphoneSetupPageState();
@@ -23,7 +25,9 @@ class HeadphoneSetupPage extends StatefulWidget {
 
 class _HeadphoneSetupPageState extends State<HeadphoneSetupPage>
     with WidgetsBindingObserver {
-  final _player = AssessmentAudioSession(AudioPlayersAssessmentAudio());
+  late final _player = AssessmentAudioSession(
+    widget.audio ?? AudioPlayersAssessmentAudio(),
+  );
   Timer? _timer;
   StreamSubscription<void>? _completion;
   bool _connected = false,
@@ -46,7 +50,16 @@ class _HeadphoneSetupPageState extends State<HeadphoneSetupPage>
 
   void _stopAudio() {
     ++_sampleRequest;
-    unawaited(_player.stop());
+    unawaited(
+      _player.stop().catchError((Object _) {
+        if (mounted) {
+          setState(
+            () => _error =
+                'Unable to stop audio. Leave setup and check the device.',
+          );
+        }
+      }),
+    );
     if (mounted) {
       setState(() {
         _playing = false;
@@ -100,45 +113,40 @@ class _HeadphoneSetupPageState extends State<HeadphoneSetupPage>
   }
 
   Future<void> _play() async {
-    if (_busy) return;
+    if (_busy || _playing) return;
     final request = ++_sampleRequest;
     setState(() {
       _busy = true;
       _error = null;
     });
     try {
-      if (_playing) {
-        await _player.stop();
-        if (mounted) setState(() => _playing = false);
-      } else {
-        try {
-          await rootBundle.load(AssessmentAssets.bundlePath('tone_1000.wav'));
-        } catch (_) {
-          throw const UserMessage(
-            'Sample audio is missing. Update the app and try again.',
+      try {
+        await rootBundle.load(AssessmentAssets.bundlePath('tone_1000.wav'));
+      } catch (_) {
+        throw const UserMessage(
+          'Sample audio is missing. Update the app and try again.',
+        );
+      }
+      if (!await DeviceAudio.connected()) {
+        throw const UserMessage('Connect your headphones.');
+      }
+      if (!mounted || !_foreground || request != _sampleRequest) return;
+      final played = await _player.run((isCurrent) async {
+        if (isCurrent()) {
+          await _player.audio.playTone(
+            'tone_1000.wav',
+            0.4,
+            0,
+            isCurrent: isCurrent,
           );
         }
-        if (!await DeviceAudio.connected()) {
-          throw const UserMessage('Connect your headphones.');
-        }
-        if (!mounted || !_foreground || request != _sampleRequest) return;
-        final played = await _player.run((isCurrent) async {
-          if (isCurrent()) {
-            await _player.audio.playTone(
-              'tone_1000.wav',
-              0.4,
-              0,
-              isCurrent: isCurrent,
-            );
-          }
+      });
+      if (!played || request != _sampleRequest) return;
+      if (mounted) {
+        setState(() {
+          _playing = true;
+          _played = true;
         });
-        if (!played || request != _sampleRequest) return;
-        if (mounted) {
-          setState(() {
-            _playing = true;
-            _played = true;
-          });
-        }
       }
     } catch (e) {
       if (mounted) {
@@ -513,62 +521,11 @@ class _HeadphoneSetupPageState extends State<HeadphoneSetupPage>
                           ),
                           const SizedBox(height: 16),
 
-                          Row(
-                            children: [
-                              Expanded(
-                                child: FilledButton.tonalIcon(
-                                  onPressed: _connected && !_busy ? _play : null,
-                                  style: FilledButton.styleFrom(
-                                    backgroundColor: _playing
-                                        ? scheme.secondaryContainer
-                                        : clinical.standardModeContainer,
-                                    foregroundColor: _playing
-                                        ? scheme.onSecondaryContainer
-                                        : clinical.onStandardModeContainer,
-                                    minimumSize: const Size(0, 48),
-                                    shape: RoundedRectangleBorder(
-                                      borderRadius: BorderRadius.circular(12),
-                                    ),
-                                  ),
-                                  icon: Icon(
-                                    _playing
-                                        ? Icons.stop_rounded
-                                        : Icons.play_arrow_rounded,
-                                  ),
-                                  label: Text(
-                                    _playing
-                                        ? 'Stop sample'
-                                        : 'Play sample tone',
-                                    style: const TextStyle(
-                                      fontWeight: FontWeight.w700,
-                                    ),
-                                  ),
-                                ),
-                              ),
-                              const SizedBox(width: 10),
-                              Tooltip(
-                                message: 'Stop audio',
-                                child: OutlinedButton(
-                                  onPressed: _stopAudio,
-                                  style: OutlinedButton.styleFrom(
-                                    minimumSize: const Size(48, 48),
-                                    padding: EdgeInsets.zero,
-                                    foregroundColor: _playing || _busy
-                                        ? scheme.error
-                                        : scheme.onSurfaceVariant,
-                                    side: BorderSide(
-                                      color: _playing || _busy
-                                          ? scheme.error.withValues(alpha: 0.5)
-                                          : scheme.outlineVariant,
-                                    ),
-                                    shape: RoundedRectangleBorder(
-                                      borderRadius: BorderRadius.circular(12),
-                                    ),
-                                  ),
-                                  child: const Icon(Icons.stop_circle_outlined),
-                                ),
-                              ),
-                            ],
+                          TonePlaybackButton(
+                            playing: _playing || _busy,
+                            enabled: _connected,
+                            onPlay: _play,
+                            onStop: _stopAudio,
                           ),
                           const SizedBox(height: 18),
 
@@ -655,7 +612,7 @@ class _HeadphoneSetupPageState extends State<HeadphoneSetupPage>
 
                     GradientActionButton(
                       enabled: canFinishVolume,
-                      label: 'The sound is comfortable — Go to Home',
+                      label: 'Continue to Home',
                       icon: Icons.check_circle_outline_rounded,
                       onPressed: () async {
                         if (_finishing) return;
@@ -676,32 +633,6 @@ class _HeadphoneSetupPageState extends State<HeadphoneSetupPage>
                           if (mounted) setState(() => _finishing = false);
                         }
                       },
-                    ),
-                    const SizedBox(height: 10),
-                    OutlinedButton(
-                      onPressed: () {
-                        _player.stop();
-                        setState(() {
-                          _volumeStep = false;
-                          _played = false;
-                          _playing = false;
-                        });
-                      },
-                      style: OutlinedButton.styleFrom(
-                        backgroundColor: scheme.surfaceContainerLowest,
-                        minimumSize: const Size.fromHeight(48),
-                        side: BorderSide(color: scheme.outlineVariant),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(14),
-                        ),
-                      ),
-                      child: Text(
-                        'Back to headphone check',
-                        style: theme.textTheme.titleSmall?.copyWith(
-                          color: scheme.onSurface,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
                     ),
                   ],
                   if (_error != null) ...[

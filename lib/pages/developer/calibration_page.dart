@@ -37,6 +37,7 @@ class _CalibrationPageState extends State<CalibrationPage>
   CalibrationRun? _run;
   int _index = 0;
   bool _busy = true;
+  bool _startingPlay = false;
   bool get _playing => _session.playing;
   bool get _played => _session.played;
   set _played(bool value) => _session.played = value;
@@ -117,6 +118,11 @@ class _CalibrationPageState extends State<CalibrationPage>
   }
 
   Future<void> _stop() async {
+    if (_startingPlay && mounted) {
+      setState(() => _startingPlay = false);
+    } else {
+      _startingPlay = false;
+    }
     await _session.stop();
   }
 
@@ -199,13 +205,19 @@ class _CalibrationPageState extends State<CalibrationPage>
   Future<void> _play() async {
     setState(() {
       _busy = true;
+      _startingPlay = true;
       _error = null;
       _played = false;
     });
     try {
       await _session.play(_index);
     } finally {
-      if (mounted) setState(() => _busy = false);
+      if (mounted) {
+        setState(() {
+          _busy = false;
+          _startingPlay = false;
+        });
+      }
     }
   }
 
@@ -453,11 +465,6 @@ class _CalibrationPageState extends State<CalibrationPage>
     ClinicalPalette clinical,
   ) {
     return [
-      DeveloperSectionHeader(
-        title: 'Measurement Setup',
-        accentColor: clinical.standardMode,
-      ),
-      const SizedBox(height: 10),
       AccentCard(
         accentGradient: clinical.brandGradient,
         padding: const EdgeInsets.all(18),
@@ -470,37 +477,29 @@ class _CalibrationPageState extends State<CalibrationPage>
                   icon: Icons.devices_other_rounded,
                   iconColor: clinical.standardMode,
                   backgroundColor: clinical.standardModeContainer,
+                  size: 38,
                 ),
                 const SizedBox(width: 12),
                 Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Hardware & Audio Pack',
-                        style: theme.textTheme.titleSmall?.copyWith(
-                          fontWeight: FontWeight.w800,
-                        ),
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        'Verify connected device details before starting.',
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          color: scheme.onSurfaceVariant,
-                        ),
-                      ),
-                    ],
+                  child: Text(
+                    'Hardware & Audio Pack',
+                    style: theme.textTheme.titleSmall?.copyWith(
+                      fontWeight: FontWeight.w800,
+                    ),
                   ),
+                ),
+                TextButton.icon(
+                  onPressed: _busy ? null : _refreshEquipment,
+                  style: TextButton.styleFrom(
+                    visualDensity: VisualDensity.compact,
+                    padding: const EdgeInsets.symmetric(horizontal: 10),
+                  ),
+                  icon: const Icon(Icons.refresh_rounded, size: 18),
+                  label: const Text('Refresh'),
                 ),
               ],
             ),
             const SizedBox(height: 14),
-            OutlinedButton.icon(
-              onPressed: _busy ? null : _refreshEquipment,
-              icon: const Icon(Icons.refresh_rounded, size: 19),
-              label: const Text('Refresh device and audio details'),
-            ),
-            const SizedBox(height: 16),
             for (final entry in _fields.entries) ...[
               _buildSetupField(context, entry, clinical),
               const SizedBox(height: 12),
@@ -508,9 +507,9 @@ class _CalibrationPageState extends State<CalibrationPage>
           ],
         ),
       ),
-      const SizedBox(height: 18),
+      const SizedBox(height: 14),
       const CalibrationOverviewCard(),
-      const SizedBox(height: 20),
+      const SizedBox(height: 18),
       GradientActionButton(
         enabled: !_busy,
         loading: _busy,
@@ -528,7 +527,6 @@ class _CalibrationPageState extends State<CalibrationPage>
     ClinicalPalette clinical,
     bool complete,
   ) {
-    final isLeft = CalibrationRun.ear(_index) == 'Left';
     final isMasking = CalibrationRun.isMasking(_index);
     final phaseAccent = isMasking ? clinical.fsMode : clinical.standardMode;
     final phaseContainer = isMasking
@@ -537,12 +535,6 @@ class _CalibrationPageState extends State<CalibrationPage>
     final onPhaseContainer = isMasking
         ? clinical.onFsModeContainer
         : clinical.onStandardModeContainer;
-    final earContainer = isLeft
-        ? clinical.standardModeContainer
-        : clinical.fsModeContainer;
-    final onEarContainer = isLeft
-        ? clinical.onStandardModeContainer
-        : clinical.onFsModeContainer;
     final isEditingExisting = !complete && _run!.readings.containsKey(_index);
     final showSwitchHint =
         !complete && _index > 0 && _index % 90 == 0 && !_played;
@@ -553,13 +545,8 @@ class _CalibrationPageState extends State<CalibrationPage>
 
     return [
       CalibrationProgressCard(run: _run!, currentIndex: _index),
-      const SizedBox(height: 20),
+      const SizedBox(height: 14),
       if (!complete) ...[
-        DeveloperSectionHeader(
-          title: CalibrationRun.stimulus(_index),
-          accentColor: phaseAccent,
-        ),
-        const SizedBox(height: 10),
         AccentCard(
           accentGradient: isMasking
               ? LinearGradient(
@@ -572,42 +559,39 @@ class _CalibrationPageState extends State<CalibrationPage>
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                crossAxisAlignment: WrapCrossAlignment.center,
+              Row(
                 children: [
-                  StatusTag(
-                    label: testBadgeLabel,
-                    icon: isMasking
-                        ? Icons.blur_on_rounded
-                        : Icons.graphic_eq_rounded,
-                    bg: phaseContainer,
-                    fg: onPhaseContainer,
+                  Flexible(
+                    child: StatusTag(
+                      label: testBadgeLabel,
+                      icon: isMasking
+                          ? Icons.blur_on_rounded
+                          : Icons.graphic_eq_rounded,
+                      bg: phaseContainer,
+                      fg: onPhaseContainer,
+                    ),
                   ),
-                  StatusTag(
-                    label: isLeft ? 'Left Ear' : 'Right Ear',
-                    icon: Icons.hearing_rounded,
-                    bg: earContainer,
-                    fg: onEarContainer,
-                  ),
-                  StatusTag(
-                    label: _run!.includesMasking
-                        ? 'Point $phaseStep / 180'
-                        : 'Step ${_index + 1} / ${_run!.totalCount}',
-                    bg: scheme.surfaceContainerLow,
-                    fg: scheme.onSurfaceVariant,
-                  ),
+                  const SizedBox(width: 8),
                   if (isEditingExisting)
                     StatusTag(
-                      label: 'Editing saved reading',
+                      label: 'Editing',
                       icon: Icons.edit_rounded,
                       bg: clinical.simulationBanner,
                       fg: clinical.onSimulationBanner,
+                    )
+                  else
+                    Text(
+                      _run!.includesMasking
+                          ? 'Point $phaseStep / 180'
+                          : 'Step ${_index + 1} / ${_run!.totalCount}',
+                      style: theme.textTheme.labelMedium?.copyWith(
+                        color: scheme.onSurfaceVariant,
+                        fontWeight: FontWeight.w700,
+                      ),
                     ),
                 ],
               ),
-              const SizedBox(height: 14),
+              const SizedBox(height: 12),
               Text(
                 '${CalibrationRun.ear(_index)} earphone · ${CalibrationRun.frequency(_index)} Hz',
                 style: theme.textTheme.headlineSmall?.copyWith(
@@ -628,7 +612,7 @@ class _CalibrationPageState extends State<CalibrationPage>
                       ? 'Next: Test 2 · Masking Noise'
                       : 'Switch to Right Earphone',
                   message: _index == 180
-                      ? 'Tone measurements complete. Next: masking noise alone. Fit the left earphone to the simulator, then press Play.'
+                      ? 'Tone measurements complete. Fit the left earphone to the simulator, then press Play.'
                       : 'Left ear complete. Fit the right earphone to the simulator, then press Play.',
                   icon: _index == 180
                       ? Icons.blur_on_rounded
@@ -639,81 +623,27 @@ class _CalibrationPageState extends State<CalibrationPage>
                 ),
               ],
               const SizedBox(height: 14),
-              Text(
-                'Fit the indicated earphone to the simulator and measure the displayed audio alone. Each file plays once to the end.',
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: scheme.onSurfaceVariant,
-                  height: 1.4,
+              TonePlaybackButton(
+                playing: _playing || _startingPlay,
+                enabled: !_busy,
+                playLabel: _played ? 'Retry' : 'Play',
+                stopLabel: 'Stop',
+                playIcon: _played
+                    ? Icons.replay_rounded
+                    : Icons.play_arrow_rounded,
+                idleBackgroundColor: phaseContainer,
+                idleForegroundColor: onPhaseContainer,
+                onPlay: _play,
+                onStop: _stop,
+              ),
+              if (_audioError != null) ...[
+                const SizedBox(height: 12),
+                CalibrationErrorBanner(
+                  message: _audioError!,
+                  onDismiss: () => setState(() => _audioError = null),
                 ),
-              ),
-              const SizedBox(height: 12),
-              Row(
-                children: [
-                  Flexible(
-                    child: StatusTag(
-                      label: _playing
-                          ? 'Playing ${CalibrationRun.stimulus(_index).toLowerCase()}…'
-                          : (_played
-                                ? 'Audio played · ready to record'
-                                : 'Press Play before recording'),
-                      icon: _playing
-                          ? Icons.graphic_eq_rounded
-                          : (_played
-                                ? Icons.check_circle_outline_rounded
-                                : Icons.play_circle_outline_rounded),
-                      bg: _playing
-                          ? phaseContainer
-                          : (_played
-                                ? clinical.standardModeContainer
-                                : scheme.surfaceContainerLow),
-                      fg: _playing
-                          ? onPhaseContainer
-                          : (_played
-                                ? clinical.onStandardModeContainer
-                                : scheme.onSurfaceVariant),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 12),
-              Row(
-                children: [
-                  Expanded(
-                    flex: 3,
-                    child: FilledButton.icon(
-                      onPressed: _busy ? null : _play,
-                      icon: Icon(
-                        _played
-                            ? Icons.replay_rounded
-                            : Icons.play_arrow_rounded,
-                        size: 20,
-                      ),
-                      label: Text(_played ? 'Retry' : 'Play'),
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    flex: 2,
-                    child: OutlinedButton.icon(
-                      onPressed: _stop,
-                      icon: const Icon(Icons.stop_rounded, size: 20),
-                      label: const Text('Stop'),
-                    ),
-                  ),
-                ],
-              ),
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: 16),
-                child: _audioError != null
-                    ? CalibrationErrorBanner(
-                        message: _audioError!,
-                        onDismiss: () => setState(() => _audioError = null),
-                      )
-                    : Divider(
-                        height: 1,
-                        color: scheme.outlineVariant.withValues(alpha: 0.6),
-                      ),
-              ),
+              ],
+              const SizedBox(height: 14),
               TextField(
                 key: _readingFieldKey,
                 controller: _value,
@@ -777,7 +707,7 @@ class _CalibrationPageState extends State<CalibrationPage>
                         ),
                         const SizedBox(height: 3),
                         Text(
-                          'Measurements complete. Review or export your readings.',
+                          'Review or export your measurements.',
                           style: theme.textTheme.bodySmall?.copyWith(
                             color: scheme.onSurfaceVariant,
                             height: 1.35,
@@ -799,35 +729,48 @@ class _CalibrationPageState extends State<CalibrationPage>
           ),
         ),
       ],
-      const SizedBox(height: 22),
-      DeveloperSectionHeader(title: 'Run Actions', accentColor: scheme.primary),
-      const SizedBox(height: 10),
-      AccentCard(
-        padding: const EdgeInsets.all(14),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
+      const SizedBox(height: 14),
+      if (!complete)
+        Row(
           children: [
-            OutlinedButton.icon(
-              onPressed: _busy ? null : _edit,
-              icon: const Icon(Icons.edit_note_rounded, size: 20),
-              label: const Text('View / edit readings'),
-            ),
-            if (!complete) ...[
-              const SizedBox(height: 10),
-              OutlinedButton.icon(
-                onPressed: _busy ? null : _export,
-                icon: const Icon(Icons.download_rounded, size: 20),
-                label: const Text('Download Excel (.xlsx)'),
+            Expanded(
+              child: OutlinedButton.icon(
+                onPressed: _busy ? null : _edit,
+                icon: const Icon(Icons.edit_note_rounded, size: 19),
+                label: const Text(
+                  'Readings',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
               ),
-            ],
-            const SizedBox(height: 8),
-            TextButton.icon(
-              onPressed: _busy ? null : _newRun,
-              style: TextButton.styleFrom(foregroundColor: scheme.error),
-              icon: const Icon(Icons.restart_alt_rounded, size: 19),
-              label: const Text('Start a new run'),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: OutlinedButton.icon(
+                onPressed: _busy ? null : _export,
+                icon: const Icon(Icons.download_rounded, size: 19),
+                label: const Text(
+                  'Export .xlsx',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
             ),
           ],
+        )
+      else
+        OutlinedButton.icon(
+          onPressed: _busy ? null : _edit,
+          icon: const Icon(Icons.edit_note_rounded, size: 19),
+          label: const Text('View / edit readings'),
+        ),
+      const SizedBox(height: 6),
+      Center(
+        child: TextButton.icon(
+          onPressed: _busy ? null : _newRun,
+          style: TextButton.styleFrom(foregroundColor: scheme.error),
+          icon: const Icon(Icons.restart_alt_rounded, size: 19),
+          label: const Text('Start a new run'),
         ),
       ),
     ];

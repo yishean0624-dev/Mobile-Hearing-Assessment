@@ -229,6 +229,60 @@ class GradientActionButton extends StatelessWidget {
   }
 }
 
+class TonePlaybackButton extends StatelessWidget {
+  const TonePlaybackButton({
+    super.key,
+    required this.playing,
+    required this.enabled,
+    required this.onPlay,
+    required this.onStop,
+    this.playLabel = 'Play sample',
+    this.stopLabel = 'Stop sample',
+    this.playIcon = Icons.play_arrow_rounded,
+    this.stopIcon = Icons.stop_rounded,
+    this.idleBackgroundColor,
+    this.idleForegroundColor,
+  });
+
+  final bool playing;
+  final bool enabled;
+  final VoidCallback onPlay;
+  final VoidCallback onStop;
+  final String playLabel;
+  final String stopLabel;
+  final IconData playIcon;
+  final IconData stopIcon;
+  final Color? idleBackgroundColor;
+  final Color? idleForegroundColor;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final palette =
+        theme.extension<ClinicalPalette>() ?? ClinicalPalette.light;
+
+    return FilledButton.icon(
+      onPressed: playing ? onStop : (enabled ? onPlay : null),
+      style: FilledButton.styleFrom(
+        backgroundColor: playing
+            ? scheme.errorContainer
+            : (idleBackgroundColor ?? palette.standardModeContainer),
+        foregroundColor: playing
+            ? scheme.onErrorContainer
+            : (idleForegroundColor ?? palette.onStandardModeContainer),
+        minimumSize: const Size.fromHeight(50),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      ),
+      icon: Icon(playing ? stopIcon : playIcon),
+      label: Text(
+        playing ? stopLabel : playLabel,
+        style: const TextStyle(fontWeight: FontWeight.w700),
+      ),
+    );
+  }
+}
+
 class StatusTag extends StatelessWidget {
   const StatusTag({
     super.key,
