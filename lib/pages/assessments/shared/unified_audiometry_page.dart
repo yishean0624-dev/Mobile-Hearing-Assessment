@@ -144,6 +144,18 @@ class _UnifiedAudiometryScreenState extends State<UnifiedAudiometryScreen>
     bool connected;
     try {
       connected = await DeviceAudio.connected();
+      if (AssessmentSession.headphones != null) {
+        final outputs = await DeviceAudio.outputs();
+        connected =
+            connected &&
+            outputs.length == 1 &&
+            outputs.contains(AssessmentSession.headphones);
+        if (connected && AssessmentSession.headphoneIdentity != null) {
+          connected =
+              await DeviceAudio.identity(AssessmentSession.headphones!) ==
+              AssessmentSession.headphoneIdentity;
+        }
+      }
     } catch (_) {
       connected = false;
     }
@@ -173,6 +185,7 @@ class _UnifiedAudiometryScreenState extends State<UnifiedAudiometryScreen>
   ) async {
     if (!mounted ||
         _busy ||
+        AssessmentSession.returnCheckRequired ||
         !_assetsReady ||
         _suspended ||
         !_headphonesConnected) {
@@ -626,7 +639,17 @@ class _UnifiedAudiometryScreenState extends State<UnifiedAudiometryScreen>
             : 'Assessment paused. Return to the app and tap Resume tone.',
       );
     } else if (state == AppLifecycleState.resumed) {
-      setState(() => _suspended = false);
+      setState(() {
+        _suspended = false;
+        if (_audioError ==
+            'Audio paused. Return to the app and play the sample again.') {
+          _audioError = 'Audio paused. Play the sample again to continue.';
+        } else if (_audioError ==
+            'Assessment paused. Return to the app and tap Resume tone.') {
+          _audioError =
+              'Assessment paused. Tap Resume tone to repeat the current tone.';
+        }
+      });
     }
   }
 
@@ -679,10 +702,7 @@ class _UnifiedAudiometryScreenState extends State<UnifiedAudiometryScreen>
         title: Text(
           title,
           style: isStandardPractice
-              ? TextStyle(
-                  color: scheme.onSurface,
-                  fontWeight: FontWeight.w700,
-                )
+              ? TextStyle(color: scheme.onSurface, fontWeight: FontWeight.w700)
               : TextStyle(
                   color: widget.mode == TestMode.fsTest
                       ? Colors.purple
@@ -721,8 +741,7 @@ class _UnifiedAudiometryScreenState extends State<UnifiedAudiometryScreen>
                     child: ConstrainedBox(
                       constraints: const BoxConstraints(maxWidth: 480),
                       child: const SimulationBanner(
-                        message:
-                            'Simulation — Skip fills example values. Results are not saved to history.',
+                        message: 'Simulation — Skip fills example values. Results are not saved to history.',
                       ),
                     ),
                   )
@@ -1142,7 +1161,7 @@ class _AssessmentStatusCard extends StatelessWidget {
         : isReconnected
         ? 'Headphones connected'
         : isLifecyclePause
-        ? 'Assessment paused'
+        ? (isPracticeMode ? 'Practice paused' : 'Assessment paused')
         : 'Audio issue';
 
     return AccentCard(

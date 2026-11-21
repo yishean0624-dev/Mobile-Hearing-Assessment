@@ -54,7 +54,7 @@ class MainActivity : FlutterActivity() {
                                 AudioDeviceInfo.TYPE_BLUETOOTH_A2DP -> "Bluetooth"
                                 else -> if (android.os.Build.VERSION.SDK_INT >= 31 && it.type == AudioDeviceInfo.TYPE_BLE_HEADSET) "Bluetooth LE" else null
                             }
-                            if (kind == null) null else mapOf("name" to (it.productName?.toString()?.takeIf { name -> name.isNotBlank() } ?: "$kind headphones"), "kind" to kind)
+                            if (kind == null) null else mapOf("name" to (it.productName?.toString()?.takeIf { name -> name.isNotBlank() } ?: "$kind headphones"), "kind" to kind, "address" to it.address)
                         })
                         "connected" -> result.success(audio.getDevices(AudioManager.GET_DEVICES_OUTPUTS).any {
                             it.type == AudioDeviceInfo.TYPE_WIRED_HEADPHONES ||

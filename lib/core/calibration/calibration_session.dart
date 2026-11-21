@@ -33,6 +33,8 @@ class CalibrationSession extends ChangeNotifier {
   bool playing = false, played = false;
   String? error;
   double? mediaVolume;
+  String? headphones;
+  String? audioPackError;
   int _request = 0;
 
   void _changed() {
@@ -40,8 +42,13 @@ class CalibrationSession extends ChangeNotifier {
   }
 
   Future<void> validateSetup() async {
+    if (audioPackError != null) throw UserMessage(audioPackError!);
     if (!await DeviceAudio.connected()) {
       throw const UserMessage('Connect your headphones.');
+    }
+    if (headphones != null &&
+        !(await DeviceAudio.outputs()).contains(headphones)) {
+      throw UserMessage('Reconnect $headphones before continuing.');
     }
     final volume = await DeviceAudio.volume();
     if (mediaVolume != null && (volume - mediaVolume!).abs() > 0.001) {

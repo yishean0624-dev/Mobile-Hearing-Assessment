@@ -15,7 +15,9 @@ import 'package:mobile_hearing_app/widgets/setup/setup_progress.dart';
 import 'package:mobile_hearing_app/widgets/shared/clinical_ui_components.dart';
 
 class HeadphoneSetupPage extends StatefulWidget {
-  const HeadphoneSetupPage({super.key, this.audio});
+  const HeadphoneSetupPage({super.key, this.audio, this.volumeOnly = false});
+
+  final bool volumeOnly;
 
   final AssessmentAudio? audio;
 
@@ -71,6 +73,7 @@ class _HeadphoneSetupPageState extends State<HeadphoneSetupPage>
   @override
   void initState() {
     super.initState();
+    _volumeStep = widget.volumeOnly;
     WidgetsBinding.instance.addObserver(this);
     _completion = _player.audio.toneCompleted.listen((_) {
       if (mounted) setState(() => _playing = false);
@@ -85,22 +88,42 @@ class _HeadphoneSetupPageState extends State<HeadphoneSetupPage>
     _polling = true;
     final revision = _volumeRevision;
     try {
-      final connected = await DeviceAudio.connected();
+      var connected = await DeviceAudio.connected();
       final devices = await DeviceAudio.outputs();
+      if (widget.volumeOnly) {
+        connected =
+            connected &&
+            devices.length == 1 &&
+            devices.contains(AssessmentSession.headphones);
+        if (connected && AssessmentSession.headphoneIdentity != null) {
+          connected =
+              await DeviceAudio.identity(AssessmentSession.headphones!) ==
+              AssessmentSession.headphoneIdentity;
+        }
+      }
       final volume = await DeviceAudio.volume();
       final steps = await DeviceAudio.volumeSteps();
       if (!mounted) return;
       if (!connected && _playing) await _player.stop();
       if (!mounted) return;
       setState(() {
-        _connected = connected;
+        _connected =
+            connected &&
+            (!widget.volumeOnly ||
+                devices.contains(AssessmentSession.headphones));
         _devices = devices;
         _volumeSteps = steps;
         if (_error == _deviceReadError) _error = null;
         if (!_adjustingVolume && revision == _volumeRevision) _volume = volume;
         if (!connected) {
+          if (widget.volumeOnly) {
+            _error = 'Reconnect ${AssessmentSession.headphones} to continue.';
+          }
           _playing = false;
           _played = false;
+        } else if (_error ==
+            'Reconnect ${AssessmentSession.headphones} to continue.') {
+          _error = null;
         }
       });
     } catch (_) {
@@ -129,6 +152,20 @@ class _HeadphoneSetupPageState extends State<HeadphoneSetupPage>
       }
       if (!await DeviceAudio.connected()) {
         throw const UserMessage('Connect your headphones.');
+      }
+      if (widget.volumeOnly) {
+        final devices = await DeviceAudio.outputs();
+        final identity = await DeviceAudio.identity(
+          AssessmentSession.headphones!,
+        );
+        if (devices.length != 1 ||
+            !devices.contains(AssessmentSession.headphones) ||
+            (AssessmentSession.headphoneIdentity != null &&
+                identity != AssessmentSession.headphoneIdentity)) {
+          throw UserMessage(
+            'Reconnect ${AssessmentSession.headphones} to continue.',
+          );
+        }
       }
       if (!mounted || !_foreground || request != _sampleRequest) return;
       final played = await _player.run((isCurrent) async {
@@ -181,7 +218,9 @@ class _HeadphoneSetupPageState extends State<HeadphoneSetupPage>
 
   void _back() {
     unawaited(_player.stop());
-    if (_volumeStep) {
+    if (widget.volumeOnly) {
+      Navigator.pop(context);
+    } else if (_volumeStep) {
       setState(() {
         _volumeStep = false;
         _playing = false;
@@ -243,7 +282,7 @@ class _HeadphoneSetupPageState extends State<HeadphoneSetupPage>
           leadingWidth: 64,
           leading: CircleBackButton(onTap: _back),
           title: Text(
-            'Setup',
+            widget.volumeOnly ? 'Change participant' : 'Setup',
             style: const TextStyle(fontWeight: FontWeight.w700),
           ),
           backgroundColor: Colors.transparent,
@@ -280,7 +319,8 @@ class _HeadphoneSetupPageState extends State<HeadphoneSetupPage>
                 padding: const EdgeInsets.fromLTRB(20, 12, 20, 28),
                 children: [
                   SetupProgress(
-                    step: _volumeStep ? 4 : 3,
+                    step: widget.volumeOnly ? 2 : (_volumeStep ? 4 : 3),
+                    totalSteps: widget.volumeOnly ? 2 : 4,
                     label: _volumeStep
                         ? 'Volume Calibration'
                         : 'Headphones Connection',
@@ -512,6 +552,73 @@ class _HeadphoneSetupPageState extends State<HeadphoneSetupPage>
                             ],
                           ),
                           const SizedBox(height: 14),
+                          if (widget.volumeOnly &&
+                              AssessmentSession.headphones != null) ...[
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                                vertical: 10,
+                              ),
+                              decoration: BoxDecoration(
+                                color: _connected
+                                    ? clinical.standardModeContainer
+                                          .withValues(alpha: 0.6)
+                                    : scheme.errorContainer.withValues(
+                                        alpha: 0.45,
+                                      ),
+                                borderRadius: BorderRadius.circular(12),
+                                border: Border.all(
+                                  color: _connected
+                                      ? clinical.standardMode.withValues(
+                                          alpha: 0.22,
+                                        )
+                                      : scheme.error.withValues(alpha: 0.3),
+                                ),
+                              ),
+                              child: Row(
+                                children: [
+                                  Icon(
+                                    _connected
+                                        ? Icons.headphones_rounded
+                                        : Icons.headset_off_rounded,
+                                    size: 18,
+                                    color: _connected
+                                        ? clinical.standardMode
+                                        : scheme.error,
+                                  ),
+                                  const SizedBox(width: 10),
+                                  Expanded(
+                                    child: Text(
+                                      AssessmentSession.headphones!,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: theme.textTheme.labelLarge
+                                          ?.copyWith(
+                                            fontWeight: FontWeight.w700,
+                                            color: _connected
+                                                ? clinical
+                                                      .onStandardModeContainer
+                                                : scheme.onErrorContainer,
+                                          ),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 8),
+                                  StatusTag(
+                                    label: _connected
+                                        ? 'Connected'
+                                        : 'Reconnect',
+                                    bg: _connected
+                                        ? scheme.surfaceContainerLowest
+                                        : scheme.errorContainer,
+                                    fg: _connected
+                                        ? clinical.onStandardModeContainer
+                                        : scheme.onErrorContainer,
+                                  ),
+                                ],
+                              ),
+                            ),
+                            const SizedBox(height: 14),
+                          ],
                           Text(
                             'Play the temporary sample tone. Start low and adjust the phone media volume until it is comfortable. A voice sample will replace this tone later.',
                             style: theme.textTheme.bodySmall?.copyWith(
@@ -623,6 +730,35 @@ class _HeadphoneSetupPageState extends State<HeadphoneSetupPage>
                               !context.mounted) {
                             return;
                           }
+                          final outputs = await DeviceAudio.outputs();
+                          final device = widget.volumeOnly
+                              ? AssessmentSession.headphones
+                              : (outputs.length == 1 ? outputs.single : null);
+                          if (device == null || !outputs.contains(device)) {
+                            if (mounted) {
+                              setState(
+                                () => _error = widget.volumeOnly
+                                    ? 'Reconnect the original headphones to continue.'
+                                    : 'Connect only the headphones you will use, then retry.',
+                              );
+                            }
+                            return;
+                          }
+                          final identity = await DeviceAudio.identity(device);
+                          if (widget.volumeOnly &&
+                              AssessmentSession.headphoneIdentity != null &&
+                              identity != AssessmentSession.headphoneIdentity) {
+                            if (mounted) {
+                              setState(
+                                () => _error = 'Reconnect the original headphones to continue.',
+                              );
+                            }
+                            return;
+                          }
+                          final actual = await DeviceAudio.volume();
+                          if (!context.mounted) return;
+                          AssessmentSession.recordSetup(device, actual);
+                          AssessmentSession.headphoneIdentity = identity;
                           AssessmentSession.ready = true;
                           Navigator.pushNamedAndRemoveUntil(
                             context,
@@ -636,10 +772,11 @@ class _HeadphoneSetupPageState extends State<HeadphoneSetupPage>
                     ),
                   ],
                   if (_error != null) ...[
+                    const SizedBox(height: 16),
                     Container(
                       padding: const EdgeInsets.all(14),
                       decoration: BoxDecoration(
-                        color: scheme.errorContainer.withValues(alpha: 0.45),
+                        color: scheme.errorContainer.withValues(alpha: 0.5),
                         borderRadius: BorderRadius.circular(14),
                         border: Border.all(
                           color: scheme.error.withValues(alpha: 0.35),
@@ -657,6 +794,8 @@ class _HeadphoneSetupPageState extends State<HeadphoneSetupPage>
                               _error!,
                               style: theme.textTheme.bodySmall?.copyWith(
                                 color: scheme.onErrorContainer,
+                                fontWeight: FontWeight.w600,
+                                height: 1.35,
                               ),
                             ),
                           ),
@@ -670,7 +809,6 @@ class _HeadphoneSetupPageState extends State<HeadphoneSetupPage>
                         ],
                       ),
                     ),
-                    const SizedBox(height: 16),
                   ],
                 ],
               ),

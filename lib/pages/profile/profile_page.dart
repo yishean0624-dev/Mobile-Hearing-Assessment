@@ -52,8 +52,7 @@ class ProfilePage extends StatelessWidget {
                   children: [
                     if (isSimulation) ...[
                       const SimulationBanner(
-                        message:
-                            'Simulation mode — profile changes will not be saved.',
+                        message: 'Simulation mode — profile changes will not be saved.',
                       ),
                       const SizedBox(height: 16),
                     ],
@@ -92,7 +91,8 @@ class ProfilePage extends StatelessWidget {
                                           ? scheme.surfaceContainerLow
                                           : (isSimulation
                                                 ? palette.simulationBanner
-                                                : palette.standardModeContainer),
+                                                : palette
+                                                      .standardModeContainer),
                                       fg: p == null
                                           ? scheme.onSurfaceVariant
                                           : (isSimulation
@@ -167,7 +167,8 @@ class ProfilePage extends StatelessWidget {
                         Navigator.push(
                           context,
                           MaterialPageRoute(
-                            builder: (_) => const ParticipantPage(editing: true),
+                            builder: (_) =>
+                                const ParticipantPage(editing: true),
                           ),
                         );
                       },
@@ -175,11 +176,11 @@ class ProfilePage extends StatelessWidget {
                     const SizedBox(height: 12),
                     OutlinedButton.icon(
                       onPressed: () {
-                        AssessmentSession.clear();
-                        Navigator.pushNamedAndRemoveUntil(
+                        Navigator.push(
                           context,
-                          '/',
-                          (_) => false,
+                          MaterialPageRoute(
+                            builder: (_) => const ParticipantPage(),
+                          ),
                         );
                       },
                       style: OutlinedButton.styleFrom(

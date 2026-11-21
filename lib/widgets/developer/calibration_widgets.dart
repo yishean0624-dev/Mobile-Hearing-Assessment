@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:mobile_hearing_app/app/theme/app_theme.dart';
 import 'package:mobile_hearing_app/logic/calibration/calibration_run.dart';
-import 'package:mobile_hearing_app/widgets/developer/developer_settings_widgets.dart';
 import 'package:mobile_hearing_app/widgets/shared/clinical_ui_components.dart';
 
 class CalibrationErrorBanner extends StatelessWidget {
@@ -65,106 +64,6 @@ class CalibrationErrorBanner extends StatelessWidget {
           ],
         ],
       ),
-    );
-  }
-}
-
-class CalibrationOverviewCard extends StatelessWidget {
-  const CalibrationOverviewCard({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-    final clinical =
-        theme.extension<ClinicalPalette>() ?? ClinicalPalette.light;
-
-    return AccentCard(
-      padding: const EdgeInsets.all(16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            children: [
-              DeveloperIconBadge(
-                icon: Icons.checklist_rounded,
-                iconColor: clinical.standardMode,
-                backgroundColor: clinical.standardModeContainer,
-                size: 34,
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Text(
-                  'Before You Begin',
-                  style: theme.textTheme.titleSmall?.copyWith(
-                    fontWeight: FontWeight.w800,
-                    color: scheme.onSurface,
-                  ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 12),
-          const _PrepChecklistRow(
-            number: '1',
-            text: 'Fit the left earphone to the ear simulator first.',
-          ),
-          const SizedBox(height: 8),
-          const _PrepChecklistRow(
-            number: '2',
-            text:
-                'Set phone media volume now — it stays fixed across 360 readings (180 pure tone, then 180 masking, 250–8000 Hz).',
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _PrepChecklistRow extends StatelessWidget {
-  const _PrepChecklistRow({required this.number, required this.text});
-
-  final String number;
-  final String text;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-    final clinical =
-        theme.extension<ClinicalPalette>() ?? ClinicalPalette.light;
-
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Container(
-          width: 22,
-          height: 22,
-          margin: const EdgeInsets.only(top: 1),
-          alignment: Alignment.center,
-          decoration: BoxDecoration(
-            color: clinical.standardModeContainer,
-            shape: BoxShape.circle,
-          ),
-          child: Text(
-            number,
-            style: theme.textTheme.labelSmall?.copyWith(
-              color: clinical.onStandardModeContainer,
-              fontWeight: FontWeight.w800,
-            ),
-          ),
-        ),
-        const SizedBox(width: 10),
-        Expanded(
-          child: Text(
-            text,
-            style: theme.textTheme.bodySmall?.copyWith(
-              color: scheme.onSurfaceVariant,
-              height: 1.4,
-            ),
-          ),
-        ),
-      ],
     );
   }
 }

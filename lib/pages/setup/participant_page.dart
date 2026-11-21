@@ -108,19 +108,30 @@ class _ParticipantPageState extends State<ParticipantPage> {
         AssessmentSession.participant.value = participant;
         Navigator.pop(context);
       } else {
+        final reuseSetup = AssessmentSession.hasSetup;
+        final previousParticipant = AssessmentSession.participant.value;
+        final previousReady = AssessmentSession.ready;
+        final previousSimulation = AssessmentSession.simulation;
         AssessmentSession.select(participant);
         await Navigator.push(
           context,
           MaterialPageRoute(
-            builder: (_) => NoiseCheckScreen(
-              mode: TestMode.standard,
-              participant: participant,
-              setup: true,
-              simulation: AssessmentSession.simulation,
-              assessmentBuilder: (_) => const HeadphoneSetupPage(),
-            ),
+            builder: (_) => reuseSetup
+                ? const HeadphoneSetupPage(volumeOnly: true)
+                : NoiseCheckScreen(
+                    mode: TestMode.standard,
+                    participant: participant,
+                    setup: true,
+                    simulation: AssessmentSession.simulation,
+                    assessmentBuilder: (_) => const HeadphoneSetupPage(),
+                  ),
           ),
         );
+        if (mounted && reuseSetup && !AssessmentSession.ready) {
+          AssessmentSession.participant.value = previousParticipant;
+          AssessmentSession.ready = previousReady;
+          AssessmentSession.simulation = previousSimulation;
+        }
       }
     } catch (_) {
       if (mounted) {
@@ -160,7 +171,11 @@ class _ParticipantPageState extends State<ParticipantPage> {
         leadingWidth: 64,
         leading: const CircleBackButton(),
         title: Text(
-          widget.editing ? 'Edit profile' : 'Setup',
+          widget.editing
+              ? 'Edit profile'
+              : AssessmentSession.hasSetup
+              ? 'Change participant'
+              : 'Setup',
           style: const TextStyle(fontWeight: FontWeight.w700),
         ),
         backgroundColor: Colors.transparent,
@@ -206,7 +221,11 @@ class _ParticipantPageState extends State<ParticipantPage> {
               padding: const EdgeInsets.fromLTRB(20, 12, 20, 28),
               children: [
                 if (!widget.editing) ...[
-                  const SetupProgress(step: 1, label: 'Participant Selection'),
+                  SetupProgress(
+                    step: 1,
+                    totalSteps: AssessmentSession.hasSetup ? 2 : 4,
+                    label: 'Participant Selection',
+                  ),
                   const SizedBox(height: 16),
                 ],
 
