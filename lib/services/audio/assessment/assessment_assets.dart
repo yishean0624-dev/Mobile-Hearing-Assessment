@@ -5,8 +5,15 @@ import 'package:mobile_hearing_app/logic/assessment_shared/test_mode.dart';
 /// Existing stimulus names only. This does not generate or validate stimuli.
 class AssessmentAssets {
   /// Player paths omit Flutter's assets/ prefix.
-  static String playerPath(String file) =>
-      file.startsWith('tone_') ? 'audio/tones/$file' : file;
+  static String playerPath(String file) {
+    if (file.startsWith('tone_')) {
+      return 'audio/standard_audiometry/frequency/$file';
+    }
+    if (RegExp(r'^noise_\d+_nb\.wav$').hasMatch(file)) {
+      return 'audio/standard_audiometry/masking/$file';
+    }
+    return file;
+  }
 
   static String bundlePath(String file) => 'assets/${playerPath(file)}';
   static List<String> requiredFor(TestMode mode) {

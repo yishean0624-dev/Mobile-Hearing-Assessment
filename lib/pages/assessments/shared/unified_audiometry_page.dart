@@ -5,6 +5,7 @@ import 'package:mobile_hearing_app/services/audio/device_audio.dart';
 import 'package:mobile_hearing_app/services/assessment_session.dart';
 
 import 'package:flutter/material.dart';
+import 'package:mobile_hearing_app/widgets/assessments/standard_practice.dart';
 import 'package:mobile_hearing_app/app/theme/app_theme.dart';
 import 'package:mobile_hearing_app/services/audio/assessment/assessment_audio.dart';
 import 'package:mobile_hearing_app/services/audio/assessment/assessment_assets.dart';
@@ -20,6 +21,7 @@ import 'package:mobile_hearing_app/widgets/shared/clinical_ui_components.dart';
 class UnifiedAudiometryScreen extends StatefulWidget {
   final TestMode mode;
   final bool simulation;
+  final bool enablePracticeTour;
   final ParticipantProfile? participant;
   final AssessmentAudio? audio;
   final Future<List<String>> Function(TestMode)? checkAssets;
@@ -30,6 +32,7 @@ class UnifiedAudiometryScreen extends StatefulWidget {
     this.audio,
     this.checkAssets,
     this.simulation = false,
+    this.enablePracticeTour = true,
   });
   @override
   State<UnifiedAudiometryScreen> createState() =>
@@ -39,6 +42,8 @@ class UnifiedAudiometryScreen extends StatefulWidget {
 class _UnifiedAudiometryScreenState extends State<UnifiedAudiometryScreen>
     with SingleTickerProviderStateMixin, WidgetsBindingObserver {
   bool isPracticeMode = true;
+  bool _practiceCanAnswer = false;
+  String? _practiceFeedback;
   bool isPlayingSample = false;
   bool isPlayingSampleNoise = false;
   bool isNotchPhase = false;
@@ -84,8 +89,12 @@ class _UnifiedAudiometryScreenState extends State<UnifiedAudiometryScreen>
     _toneCompletion = _audioSession.audio.toneCompleted.listen((_) {
       if (!mounted) return;
       final awaitingResponse = _awaitingResponse;
+      final practiceCanAnswer = _practiceCanAnswer;
       _stop();
-      setState(() => _awaitingResponse = awaitingResponse);
+      setState(() {
+        _awaitingResponse = awaitingResponse;
+        _practiceCanAnswer = practiceCanAnswer;
+      });
     });
     _checkAssets();
     if (AssessmentSession.ready && !widget.simulation) {
@@ -200,6 +209,10 @@ class _UnifiedAudiometryScreenState extends State<UnifiedAudiometryScreen>
   }
 
   void _playSample() {
+    setState(() {
+      _practiceCanAnswer = false;
+      _practiceFeedback = null;
+    });
     final file = widget.mode == TestMode.fsTest
         ? 'pulsed_tone_1000.wav'
         : 'tone_1000.wav';
@@ -217,6 +230,7 @@ class _UnifiedAudiometryScreenState extends State<UnifiedAudiometryScreen>
       () {
         isPlayingSample = true;
         isPlayingSampleNoise = false;
+        _practiceCanAnswer = true;
       },
     );
   }
@@ -339,6 +353,7 @@ class _UnifiedAudiometryScreenState extends State<UnifiedAudiometryScreen>
   }
 
   void _stop() {
+    _practiceCanAnswer = false;
     _awaitingResponse = false;
     ++_audioRequest;
     _playbackTimer?.cancel();
@@ -633,9 +648,16 @@ class _UnifiedAudiometryScreenState extends State<UnifiedAudiometryScreen>
     if (widget.mode == TestMode.fsTest) {
       title = isNotchPhase ? "Phase 2: Notched Noise" : "Phase 1: Narrowband";
     }
+    final isStandardPractice =
+        widget.mode == TestMode.standard && isPracticeMode;
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: isStandardPractice ? scheme.surface : Colors.white,
       appBar: AppBar(
+        backgroundColor: isStandardPractice ? Colors.transparent : null,
+        elevation: isStandardPractice ? 0 : null,
         actions: [
           if (widget.simulation)
             TextButton(
@@ -656,40 +678,68 @@ class _UnifiedAudiometryScreenState extends State<UnifiedAudiometryScreen>
         ],
         title: Text(
           title,
-          style: TextStyle(
-            color: widget.mode == TestMode.fsTest
-                ? Colors.purple
-                : Colors.black,
-          ),
+          style: isStandardPractice
+              ? TextStyle(
+                  color: scheme.onSurface,
+                  fontWeight: FontWeight.w700,
+                )
+              : TextStyle(
+                  color: widget.mode == TestMode.fsTest
+                      ? Colors.purple
+                      : Colors.black,
+                ),
         ),
-        leading: IconButton(
-          icon: const Icon(Icons.close),
-          onPressed: () {
-            _stop();
-            Navigator.pop(context);
-          },
-        ),
+        leadingWidth: isStandardPractice ? 64 : null,
+        leading: isStandardPractice
+            ? CircleBackButton(
+                tooltip: 'Close practice',
+                onTap: () {
+                  _stop();
+                  Navigator.pop(context);
+                },
+              )
+            : IconButton(
+                icon: const Icon(Icons.close),
+                onPressed: () {
+                  _stop();
+                  Navigator.pop(context);
+                },
+              ),
       ),
       body: Column(
         children: [
-          TextButton.icon(
-            onPressed: _stop,
-            icon: const Icon(Icons.stop_circle_outlined),
-            label: const Text('Stop audio'),
-          ),
+          if (!isStandardPractice)
+            TextButton.icon(
+              onPressed: _stop,
+              icon: const Icon(Icons.stop_circle_outlined),
+              label: const Text('Stop audio'),
+            ),
           if (widget.simulation)
-            const Text(
-              'Simulation — Skip fills example values. Results are not saved to history.',
+            isStandardPractice
+                ? Padding(
+                    padding: const EdgeInsets.fromLTRB(20, 4, 20, 8),
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 480),
+                      child: const SimulationBanner(
+                        message:
+                            'Simulation — Skip fills example values. Results are not saved to history.',
+                      ),
+                    ),
+                  )
+                : const Text(
+                    'Simulation — Skip fills example values. Results are not saved to history.',
+                  ),
+          if (!isStandardPractice)
+            const Padding(
+              padding: EdgeInsets.all(12),
+              child: Text(
+                'Research prototype: levels are uncalibrated and results are not clinically validated.',
+                textAlign: TextAlign.center,
+              ),
             ),
-          const Padding(
-            padding: EdgeInsets.all(12),
-            child: Text(
-              'Research prototype: levels are uncalibrated and results are not clinically validated.',
-              textAlign: TextAlign.center,
-            ),
-          ),
           if (_checkingAssets) const LinearProgressIndicator(),
-          if (_audioError != null || !_headphonesConnected)
+          if ((_audioError != null || !_headphonesConnected) &&
+              !(isPracticeMode && widget.mode == TestMode.standard))
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
               child: ConstrainedBox(
@@ -733,6 +783,42 @@ class _UnifiedAudiometryScreenState extends State<UnifiedAudiometryScreen>
   }
 
   Widget _buildPracticeUI() {
+    if (widget.mode == TestMode.standard) {
+      return StandardPractice(
+        enableAutoTour: widget.enablePracticeTour,
+        playing: isPlayingSample || _busy,
+        ready: _assetsReady && !_busy && !_suspended && _headphonesConnected,
+        canAnswer: _practiceCanAnswer,
+        feedback: _practiceFeedback,
+        status: _audioError != null || !_headphonesConnected
+            ? _AssessmentStatusCard(
+                headphonesConnected: _headphonesConnected,
+                suspended: _suspended,
+                assetsReady: _assetsReady,
+                checkingAssets: _checkingAssets,
+                isPracticeMode: true,
+                canResumeTone: false,
+                message: !_headphonesConnected
+                    ? 'Practice paused. Reconnect your headphones to continue.'
+                    : _audioError!,
+                onRetryAssets: _checkAssets,
+                onResumeTone: _playSample,
+              )
+            : null,
+        onPlay: _playSample,
+        onStop: _stopSample,
+        onAnswer: (heard) {
+          if (!_practiceCanAnswer) return;
+          _stop();
+          setState(
+            () => _practiceFeedback = heard
+                ? 'You selected Yes. Use this response whenever you hear a tone, even if it is faint. Try again or start the test when you are ready.'
+                : 'You selected No. Use this response when you do not hear a tone. Check that your headphones are fitted and connected, then try the sample again.',
+          );
+        },
+        onStart: _startRealTest,
+      );
+    }
     bool isFs = widget.mode == TestMode.fsTest;
     Color pCol = isFs ? Colors.purple : Colors.blue;
 

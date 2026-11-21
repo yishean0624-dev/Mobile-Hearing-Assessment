@@ -42,6 +42,7 @@ dependencies:
   permission_handler: ^12.0.1
   excel: ^4.0.6
   crypto: ^3.0.8
+  tutorial_coach_mark: ^1.3.4
 dev_dependencies:
   flutter_test:
     sdk: flutter
@@ -66,7 +67,8 @@ flutter:
 
   assets:
     - assets/
-    - assets/audio/tones/
+    - assets/audio/standard_audiometry/frequency/
+    - assets/audio/standard_audiometry/masking/
     - assets/images/
 
   # To add assets to your application, add an assets section, like this:

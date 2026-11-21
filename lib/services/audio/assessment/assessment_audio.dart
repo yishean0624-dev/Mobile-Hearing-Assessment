@@ -56,7 +56,10 @@ class AudioPlayersAssessmentAudio implements AssessmentAudio {
   }) async {
     await _mask.setBalance(balance);
     if (isCurrent != null && !isCurrent()) return;
-    await _mask.play(AssetSource(file), volume: volume);
+    await _mask.play(
+      AssetSource(AssessmentAssets.playerPath(file)),
+      volume: volume,
+    );
   }
 
   @override

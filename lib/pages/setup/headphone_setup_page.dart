@@ -241,11 +241,6 @@ class _HeadphoneSetupPageState extends State<HeadphoneSetupPage>
           backgroundColor: Colors.transparent,
           elevation: 0,
           actions: [
-            IconButton(
-              onPressed: _stopAudio,
-              tooltip: 'Stop audio',
-              icon: const Icon(Icons.stop_circle_outlined),
-            ),
             if (AssessmentSession.simulation)
               Padding(
                 padding: const EdgeInsets.only(right: 12),
@@ -524,31 +519,62 @@ class _HeadphoneSetupPageState extends State<HeadphoneSetupPage>
                           ),
                           const SizedBox(height: 16),
 
-                          FilledButton.tonalIcon(
-                            onPressed: _connected && !_busy ? _play : null,
-                            style: FilledButton.styleFrom(
-                              backgroundColor: _playing
-                                  ? scheme.secondaryContainer
-                                  : clinical.standardModeContainer,
-                              foregroundColor: _playing
-                                  ? scheme.onSecondaryContainer
-                                  : clinical.onStandardModeContainer,
-                              minimumSize: const Size.fromHeight(48),
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(12),
+                          Row(
+                            children: [
+                              Expanded(
+                                child: FilledButton.tonalIcon(
+                                  onPressed: _connected && !_busy ? _play : null,
+                                  style: FilledButton.styleFrom(
+                                    backgroundColor: _playing
+                                        ? scheme.secondaryContainer
+                                        : clinical.standardModeContainer,
+                                    foregroundColor: _playing
+                                        ? scheme.onSecondaryContainer
+                                        : clinical.onStandardModeContainer,
+                                    minimumSize: const Size(0, 48),
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(12),
+                                    ),
+                                  ),
+                                  icon: Icon(
+                                    _playing
+                                        ? Icons.stop_rounded
+                                        : Icons.play_arrow_rounded,
+                                  ),
+                                  label: Text(
+                                    _playing
+                                        ? 'Stop sample'
+                                        : 'Play sample tone',
+                                    style: const TextStyle(
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                ),
                               ),
-                            ),
-                            icon: Icon(
-                              _playing
-                                  ? Icons.stop_rounded
-                                  : Icons.play_arrow_rounded,
-                            ),
-                            label: Text(
-                              _playing ? 'Stop sample' : 'Play sample tone',
-                              style: const TextStyle(
-                                fontWeight: FontWeight.w700,
+                              const SizedBox(width: 10),
+                              Tooltip(
+                                message: 'Stop audio',
+                                child: OutlinedButton(
+                                  onPressed: _stopAudio,
+                                  style: OutlinedButton.styleFrom(
+                                    minimumSize: const Size(48, 48),
+                                    padding: EdgeInsets.zero,
+                                    foregroundColor: _playing || _busy
+                                        ? scheme.error
+                                        : scheme.onSurfaceVariant,
+                                    side: BorderSide(
+                                      color: _playing || _busy
+                                          ? scheme.error.withValues(alpha: 0.5)
+                                          : scheme.outlineVariant,
+                                    ),
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(12),
+                                    ),
+                                  ),
+                                  child: const Icon(Icons.stop_circle_outlined),
+                                ),
                               ),
-                            ),
+                            ],
                           ),
                           const SizedBox(height: 18),
 
