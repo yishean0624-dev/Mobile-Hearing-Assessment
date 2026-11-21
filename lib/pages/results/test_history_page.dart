@@ -115,7 +115,11 @@ class _HistoryTabState extends State<HistoryTab> {
       appBar: AppBar(
         automaticallyImplyLeading: false,
         leadingWidth: canPop ? 64 : null,
-        leading: canPop ? const CircleBackButton() : null,
+        leading: canPop
+            ? CircleBackButton(
+                tooltip: MaterialLocalizations.of(context).backButtonTooltip,
+              )
+            : null,
         title: Text(
           pageTitle,
           style: const TextStyle(fontWeight: FontWeight.w700),

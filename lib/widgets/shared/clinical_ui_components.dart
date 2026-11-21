@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:mobile_hearing_app/app/theme/app_theme.dart';
 
@@ -229,6 +231,396 @@ class GradientActionButton extends StatelessWidget {
   }
 }
 
+class GradientProgressBar extends StatelessWidget {
+  const GradientProgressBar({
+    super.key,
+    required this.value,
+    this.height = 7,
+    this.gradient,
+    this.backgroundColor,
+  });
+
+  final double value;
+  final double height;
+  final LinearGradient? gradient;
+  final Color? backgroundColor;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final palette = theme.extension<ClinicalPalette>() ?? ClinicalPalette.light;
+    final clamped = value.clamp(0.0, 1.0);
+
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(999),
+      child: Container(
+        height: height,
+        width: double.infinity,
+        color: backgroundColor ?? scheme.surfaceContainerHigh,
+        child: TweenAnimationBuilder<double>(
+          tween: Tween<double>(end: clamped),
+          duration: const Duration(milliseconds: 360),
+          curve: Curves.easeOutCubic,
+          builder: (context, animatedValue, _) {
+            return FractionallySizedBox(
+              alignment: Alignment.centerLeft,
+              widthFactor: animatedValue,
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: gradient ?? palette.brandGradient,
+                  borderRadius: BorderRadius.circular(999),
+                ),
+              ),
+            );
+          },
+        ),
+      ),
+    );
+  }
+}
+
+class TonePlaybackEmblem extends StatefulWidget {
+  const TonePlaybackEmblem({
+    super.key,
+    required this.playing,
+    this.highlighted = false,
+    this.preparing = false,
+    this.accentColor,
+    this.accentContainer,
+    this.icon = Icons.headphones_rounded,
+    this.size = 168,
+  });
+
+  final bool playing;
+  final bool highlighted;
+  final bool preparing;
+  final Color? accentColor;
+  final Color? accentContainer;
+  final IconData icon;
+  final double size;
+
+  @override
+  State<TonePlaybackEmblem> createState() => _TonePlaybackEmblemState();
+}
+
+class _TonePlaybackEmblemState extends State<TonePlaybackEmblem>
+    with TickerProviderStateMixin {
+  late final AnimationController _pulseController;
+  late final AnimationController _prepController;
+
+  @override
+  void initState() {
+    super.initState();
+    _pulseController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 3200),
+    );
+    _prepController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 2800),
+    );
+    if (widget.playing) {
+      _pulseController.forward(from: 0);
+    } else if (widget.preparing) {
+      _prepController.forward(from: 0);
+    }
+  }
+
+  @override
+  void didUpdateWidget(covariant TonePlaybackEmblem oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.playing && !oldWidget.playing) {
+      _pulseController.forward(from: 0);
+    } else if (!widget.playing && _pulseController.isAnimating) {
+      _pulseController.stop();
+    }
+
+    final isPrepNow = !widget.playing && widget.preparing;
+    final wasPrepBefore = !oldWidget.playing && oldWidget.preparing;
+    if (isPrepNow && !wasPrepBefore) {
+      _prepController.forward(from: 0);
+    } else if (!isPrepNow && _prepController.isAnimating) {
+      _prepController.stop();
+    }
+  }
+
+  @override
+  void dispose() {
+    _pulseController.dispose();
+    _prepController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final palette = theme.extension<ClinicalPalette>() ?? ClinicalPalette.light;
+    final accent = widget.accentColor ?? palette.standardMode;
+    final container = widget.accentContainer ?? palette.standardModeContainer;
+    final secondaryAccent = palette.brandGradient.colors.first;
+    final coreSize = widget.size * 0.68;
+
+    return SizedBox(
+      width: widget.size,
+      height: widget.size,
+      child: Stack(
+        alignment: Alignment.center,
+        children: [
+          // Calm readiness halo while preparing the next tone
+          AnimatedOpacity(
+            opacity: !widget.playing && widget.preparing ? 1.0 : 0.0,
+            duration: const Duration(milliseconds: 260),
+            curve: Curves.easeOutCubic,
+            child: Container(
+              width: coreSize + 20,
+              height: coreSize + 20,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: container.withValues(alpha: 0.25),
+                border: Border.all(
+                  color: accent.withValues(alpha: 0.2),
+                  width: 1.25,
+                ),
+              ),
+            ),
+          ),
+          // Concentric expanding acoustic ripple waves while playing
+          AnimatedOpacity(
+            opacity: widget.playing ? 1.0 : 0.0,
+            duration: const Duration(milliseconds: 280),
+            curve: Curves.easeOutCubic,
+            child: AnimatedBuilder(
+              animation: _pulseController,
+              builder: (context, _) {
+                return CustomPaint(
+                  size: Size.square(widget.size),
+                  painter: _PulseRipplePainter(
+                    progress: _pulseController.value,
+                    coreRadius: coreSize / 2,
+                    color: accent,
+                    secondaryColor: secondaryAccent,
+                  ),
+                );
+              },
+            ),
+          ),
+          // Core circular medallion with smooth play/pause/resume transition
+          AnimatedBuilder(
+            animation: _pulseController,
+            builder: (context, child) {
+              final breath = widget.playing
+                  ? 0.5 - 0.5 * math.cos(_pulseController.value * math.pi * 6)
+                  : 0.0;
+              return Transform.scale(
+                scale: 1.0 + (breath * 0.045),
+                child: child,
+              );
+            },
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 280),
+              curve: Curves.easeOutCubic,
+              width: coreSize,
+              height: coreSize,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                gradient: widget.playing
+                    ? LinearGradient(
+                        begin: Alignment.topLeft,
+                        end: Alignment.bottomRight,
+                        colors: [
+                          secondaryAccent.withValues(alpha: 0.18),
+                          accent.withValues(alpha: 0.22),
+                        ],
+                      )
+                    : null,
+                color: widget.playing
+                    ? null
+                    : widget.highlighted
+                    ? container.withValues(alpha: 0.65)
+                    : widget.preparing
+                    ? container.withValues(alpha: 0.35)
+                    : scheme.surfaceContainerLow,
+                border: Border.all(
+                  color: widget.playing
+                      ? accent.withValues(alpha: 0.65)
+                      : widget.highlighted
+                      ? accent.withValues(alpha: 0.32)
+                      : widget.preparing
+                      ? accent.withValues(alpha: 0.38)
+                      : scheme.outlineVariant.withValues(alpha: 0.75),
+                  width: widget.playing ? 2.2 : 1.5,
+                ),
+                boxShadow: widget.playing
+                    ? [
+                        BoxShadow(
+                          color: accent.withValues(alpha: 0.24),
+                          blurRadius: 22,
+                          spreadRadius: 2,
+                        ),
+                      ]
+                    : [
+                        BoxShadow(
+                          color: scheme.shadow.withValues(alpha: 0.04),
+                          blurRadius: 10,
+                          offset: const Offset(0, 3),
+                        ),
+                      ],
+              ),
+              child: Center(
+                child: AnimatedSwitcher(
+                  duration: const Duration(milliseconds: 220),
+                  switchInCurve: Curves.easeOutCubic,
+                  switchOutCurve: Curves.easeInCubic,
+                  transitionBuilder: (child, anim) => ScaleTransition(
+                    scale: Tween<double>(begin: 0.82, end: 1.0).animate(anim),
+                    child: FadeTransition(opacity: anim, child: child),
+                  ),
+                  child: (!widget.playing && widget.preparing)
+                      ? _JumpingDotsIndicator(
+                          key: const ValueKey('preparing-dots'),
+                          animation: _prepController,
+                          color: accent,
+                          secondaryColor: secondaryAccent,
+                          dotSize: coreSize * 0.13,
+                        )
+                      : AnimatedScale(
+                          key: const ValueKey('emblem-icon'),
+                          scale: widget.playing ? 1.06 : 1.0,
+                          duration: const Duration(milliseconds: 260),
+                          curve: Curves.easeOutCubic,
+                          child: Icon(
+                            widget.icon,
+                            size: coreSize * 0.48,
+                            color: widget.playing || widget.highlighted
+                                ? accent
+                                : scheme.onSurfaceVariant.withValues(
+                                    alpha: 0.5,
+                                  ),
+                          ),
+                        ),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _JumpingDotsIndicator extends StatelessWidget {
+  const _JumpingDotsIndicator({
+    super.key,
+    required this.animation,
+    required this.color,
+    required this.secondaryColor,
+    required this.dotSize,
+  });
+
+  final Animation<double> animation;
+  final Color color;
+  final Color secondaryColor;
+  final double dotSize;
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: animation,
+      builder: (context, _) {
+        const cycles = 3.5;
+        return Row(
+          mainAxisSize: MainAxisSize.min,
+          children: List.generate(3, (index) {
+            final phase = (animation.value * cycles) - (index * 0.18);
+            final local = phase - phase.floorToDouble();
+            final jump = (phase >= 0 && local < 0.55)
+                ? math.sin((local / 0.55) * math.pi)
+                : 0.0;
+            final dotColor = Color.lerp(secondaryColor, color, index / 2)!;
+
+            return Padding(
+              padding: EdgeInsets.symmetric(horizontal: dotSize * 0.34),
+              child: Transform.translate(
+                offset: Offset(0, -jump * dotSize * 1.15),
+                child: Transform.scale(
+                  scale: 1.0 + (jump * 0.18),
+                  child: Container(
+                    width: dotSize,
+                    height: dotSize,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: dotColor.withValues(alpha: 0.45 + (jump * 0.55)),
+                    ),
+                  ),
+                ),
+              ),
+            );
+          }),
+        );
+      },
+    );
+  }
+}
+
+class _PulseRipplePainter extends CustomPainter {
+  const _PulseRipplePainter({
+    required this.progress,
+    required this.coreRadius,
+    required this.color,
+    required this.secondaryColor,
+  });
+
+  final double progress;
+  final double coreRadius;
+  final Color color;
+  final Color secondaryColor;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final center = Offset(size.width / 2, size.height / 2);
+    final maxRadius = size.width / 2 - 2;
+    final span = (maxRadius - coreRadius).clamp(0.0, double.infinity);
+    if (span <= 0) return;
+
+    // 3 waves across the 3.2s playback duration with 2 staggered rings
+    const cycles = 3.0;
+    const offsets = [0.0, 0.5];
+    for (var i = 0; i < offsets.length; i++) {
+      final raw = (progress * cycles) + offsets[i];
+      final waveT = raw - raw.floorToDouble();
+      final eased = Curves.easeOut.transform(waveT);
+      final radius = coreRadius + span * eased;
+      final opacity = (1.0 - eased) * (i == 0 ? 0.36 : 0.26);
+      if (opacity <= 0.01) continue;
+
+      final ringColor = Color.lerp(color, secondaryColor, i == 0 ? 0.2 : 0.65)!;
+      canvas.drawCircle(
+        center,
+        radius,
+        Paint()
+          ..color = ringColor.withValues(alpha: opacity * 0.35)
+          ..style = PaintingStyle.fill,
+      );
+      canvas.drawCircle(
+        center,
+        radius,
+        Paint()
+          ..color = ringColor.withValues(alpha: opacity)
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 2.0 * (1.0 - eased * 0.45),
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _PulseRipplePainter oldDelegate) =>
+      oldDelegate.progress != progress ||
+      oldDelegate.color != color ||
+      oldDelegate.coreRadius != coreRadius;
+}
+
 class TonePlaybackButton extends StatelessWidget {
   const TonePlaybackButton({
     super.key,
@@ -242,6 +634,9 @@ class TonePlaybackButton extends StatelessWidget {
     this.stopIcon = Icons.stop_rounded,
     this.idleBackgroundColor,
     this.idleForegroundColor,
+    this.stopBackgroundColor,
+    this.stopForegroundColor,
+    this.stopBorderSide,
   });
 
   final bool playing;
@@ -254,6 +649,9 @@ class TonePlaybackButton extends StatelessWidget {
   final IconData stopIcon;
   final Color? idleBackgroundColor;
   final Color? idleForegroundColor;
+  final Color? stopBackgroundColor;
+  final Color? stopForegroundColor;
+  final BorderSide? stopBorderSide;
 
   @override
   Widget build(BuildContext context) {
@@ -265,19 +663,33 @@ class TonePlaybackButton extends StatelessWidget {
     return FilledButton.icon(
       onPressed: playing ? onStop : (enabled ? onPlay : null),
       style: FilledButton.styleFrom(
+        animationDuration: const Duration(milliseconds: 240),
         backgroundColor: playing
-            ? scheme.errorContainer
+            ? (stopBackgroundColor ?? scheme.errorContainer)
             : (idleBackgroundColor ?? palette.standardModeContainer),
         foregroundColor: playing
-            ? scheme.onErrorContainer
+            ? (stopForegroundColor ?? scheme.onErrorContainer)
             : (idleForegroundColor ?? palette.onStandardModeContainer),
+        side: playing ? stopBorderSide : null,
         minimumSize: const Size.fromHeight(50),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       ),
-      icon: Icon(playing ? stopIcon : playIcon),
-      label: Text(
-        playing ? stopLabel : playLabel,
-        style: const TextStyle(fontWeight: FontWeight.w700),
+      icon: AnimatedSwitcher(
+        duration: const Duration(milliseconds: 200),
+        transitionBuilder: (child, anim) =>
+            ScaleTransition(scale: anim, child: FadeTransition(opacity: anim, child: child)),
+        child: Icon(
+          playing ? stopIcon : playIcon,
+          key: ValueKey(playing ? stopIcon : playIcon),
+        ),
+      ),
+      label: AnimatedSwitcher(
+        duration: const Duration(milliseconds: 200),
+        child: Text(
+          playing ? stopLabel : playLabel,
+          key: ValueKey(playing ? stopLabel : playLabel),
+          style: const TextStyle(fontWeight: FontWeight.w700),
+        ),
       ),
     );
   }

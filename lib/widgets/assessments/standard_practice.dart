@@ -104,11 +104,12 @@ class _StandardPracticeState extends State<StandardPractice> {
 
     final renderObject = targetContext.findRenderObject();
     if (renderObject is RenderBox && renderObject.hasSize) {
-      final viewportHeight = MediaQuery.sizeOf(context).height;
+      final media = MediaQuery.of(context);
+      final viewportHeight = media.size.height;
       final top = renderObject.localToGlobal(Offset.zero).dy;
       final bottom = top + renderObject.size.height;
-      const topComfortMargin = 110.0;
-      const bottomComfortMargin = 220.0;
+      final topComfortMargin = media.padding.top + 290.0;
+      final bottomComfortMargin = media.padding.bottom + 36.0;
       if (top >= topComfortMargin &&
           bottom <= viewportHeight - bottomComfortMargin) {
         return;
@@ -119,7 +120,7 @@ class _StandardPracticeState extends State<StandardPractice> {
       targetContext,
       duration: const Duration(milliseconds: 240),
       curve: Curves.easeInOutCubic,
-      alignment: 0.42,
+      alignment: 0.75,
     );
   }
 
@@ -164,7 +165,7 @@ class _StandardPracticeState extends State<StandardPractice> {
         title: 'Play a sample tone',
         description:
             'Tap here to play a short practice beep through your headphones. You can stop or replay it as many times as you like.',
-        align: ContentAlign.bottom,
+        align: ContentAlign.top,
         borderSide: highlightBorder,
       ),
       _buildTarget(
@@ -240,11 +241,12 @@ class _StandardPracticeState extends State<StandardPractice> {
     final scheme = theme.colorScheme;
     final palette = theme.extension<ClinicalPalette>() ?? ClinicalPalette.light;
 
-    final statusLabel = widget.playing
-        ? 'Playing'
+    final statusLabel = widget.playing ? 'Playing' : '1000 Hz';
+    final listeningPrompt = widget.playing
+        ? 'Playing Tone...'
         : widget.canAnswer
-        ? 'Respond now'
-        : '1000 Hz';
+        ? 'Tone finished. Did you hear it?'
+        : 'Keep your headphones on and tap Play sample.';
 
     return RepaintBoundary(
       child: Align(
@@ -252,11 +254,11 @@ class _StandardPracticeState extends State<StandardPractice> {
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 480),
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
+            padding: const EdgeInsets.fromLTRB(20, 8, 20, 28),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                // Clean open header
+                // Practice header row
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
@@ -282,55 +284,56 @@ class _StandardPracticeState extends State<StandardPractice> {
                     ),
                   ],
                 ),
-                const SizedBox(height: 8),
-                Text(
-                  'Try it before you begin',
-                  style: theme.textTheme.headlineSmall?.copyWith(
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: -0.4,
-                  ),
-                ),
                 const SizedBox(height: 6),
                 Text(
-                  'Practise listening and answering. Practice responses are not saved.',
-                  style: theme.textTheme.bodyMedium?.copyWith(
+                  'Try it before you begin',
+                  style: theme.textTheme.titleLarge?.copyWith(
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: -0.3,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  'Practice with the same controls used during the test. Responses here are not saved.',
+                  style: theme.textTheme.bodySmall?.copyWith(
                     color: scheme.onSurfaceVariant,
                     height: 1.4,
                   ),
                 ),
-                const SizedBox(height: 20),
+                const SizedBox(height: 16),
 
-                // Single unified practice card
+                // Unified listening & response card (matches real test layout)
                 AccentCard(
                   accentGradient: palette.brandGradient,
                   padding: const EdgeInsets.all(20),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      // 1. Sample tone
                       Row(
                         children: [
                           Expanded(
                             child: Text(
-                              '1. Listen to the tone',
+                              'Listen to the tone',
                               style: theme.textTheme.titleSmall?.copyWith(
                                 fontWeight: FontWeight.w800,
                               ),
                             ),
                           ),
                           const SizedBox(width: 8),
-                          StatusTag(
-                            label: statusLabel,
-                            bg: widget.playing
-                                ? scheme.secondaryContainer
-                                : widget.canAnswer
-                                ? palette.standardModeContainer
-                                : scheme.surfaceContainerLow,
-                            fg: widget.playing
-                                ? scheme.onSecondaryContainer
-                                : widget.canAnswer
-                                ? palette.onStandardModeContainer
-                                : scheme.onSurfaceVariant,
+                          AnimatedSwitcher(
+                            duration: const Duration(milliseconds: 220),
+                            switchInCurve: Curves.easeOutCubic,
+                            switchOutCurve: Curves.easeInCubic,
+                            child: StatusTag(
+                              key: ValueKey(statusLabel),
+                              label: statusLabel,
+                              bg: widget.playing
+                                  ? scheme.secondaryContainer
+                                  : scheme.surfaceContainerLow,
+                              fg: widget.playing
+                                  ? scheme.onSecondaryContainer
+                                  : scheme.onSurfaceVariant,
+                            ),
                           ),
                         ],
                       ),
@@ -338,7 +341,33 @@ class _StandardPracticeState extends State<StandardPractice> {
                         const SizedBox(height: 12),
                         widget.status!,
                       ],
-                      const SizedBox(height: 14),
+                      const SizedBox(height: 12),
+
+                      // Unified pulsing headphones tone-playing emblem
+                      Center(
+                        child: TonePlaybackEmblem(
+                          playing: widget.playing,
+                          highlighted: widget.canAnswer,
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+                      AnimatedSwitcher(
+                        duration: const Duration(milliseconds: 220),
+                        switchInCurve: Curves.easeOutCubic,
+                        switchOutCurve: Curves.easeInCubic,
+                        child: Text(
+                          listeningPrompt,
+                          key: ValueKey(listeningPrompt),
+                          textAlign: TextAlign.center,
+                          style: theme.textTheme.bodyMedium?.copyWith(
+                            color: widget.playing || widget.canAnswer
+                                ? scheme.onSurface
+                                : scheme.onSurfaceVariant,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 16),
                       Container(
                         key: _playSampleKey,
                         child: TonePlaybackButton(
@@ -348,27 +377,15 @@ class _StandardPracticeState extends State<StandardPractice> {
                           onStop: widget.onStop,
                         ),
                       ),
-                      const SizedBox(height: 10),
-                      Text(
-                        widget.playing
-                            ? 'Tone playing… You can answer now or wait until it finishes.'
-                            : widget.canAnswer
-                            ? 'Tone finished. Did you hear it?'
-                            : 'Keep your headphones on and tap Play sample.',
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          color: scheme.onSurfaceVariant,
-                          height: 1.35,
-                        ),
-                      ),
 
                       Divider(
-                        height: 32,
+                        height: 28,
                         color: scheme.outlineVariant.withValues(alpha: 0.55),
                       ),
 
-                      // 2. Response
+                      // Response section (same as real test)
                       Text(
-                        '2. Did you hear it?',
+                        'Can you hear the tone?',
                         style: theme.textTheme.titleSmall?.copyWith(
                           fontWeight: FontWeight.w800,
                         ),
@@ -466,7 +483,7 @@ class _StandardPracticeState extends State<StandardPractice> {
                     ],
                   ),
                 ),
-                const SizedBox(height: 20),
+                const SizedBox(height: 18),
 
                 // Primary start action
                 Container(
@@ -476,15 +493,6 @@ class _StandardPracticeState extends State<StandardPractice> {
                     label: "I'm Ready - Start Test",
                     icon: Icons.arrow_forward_rounded,
                     onPressed: widget.onStart,
-                  ),
-                ),
-                const SizedBox(height: 14),
-                Text(
-                  'Research prototype: levels are uncalibrated and results are not clinically validated.',
-                  textAlign: TextAlign.center,
-                  style: theme.textTheme.labelSmall?.copyWith(
-                    color: scheme.onSurfaceVariant.withValues(alpha: 0.78),
-                    height: 1.4,
                   ),
                 ),
               ],

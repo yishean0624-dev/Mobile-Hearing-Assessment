@@ -148,14 +148,6 @@ class EnvironmentNoiseMeter extends StatelessWidget {
               ),
             ),
 
-            const SizedBox(height: 6),
-            Text(
-              'Uncalibrated microphone reading',
-              textAlign: TextAlign.center,
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: scheme.onSurfaceVariant,
-              ),
-            ),
             const SizedBox(height: 18),
 
             // 5-Second Quiet Countdown Bar

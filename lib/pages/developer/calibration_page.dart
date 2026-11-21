@@ -976,6 +976,43 @@ class _CalibrationPageState extends State<CalibrationPage>
                   _outputConfirmed = false;
                 }),
               ),
+              const SizedBox(height: 12),
+              Center(
+                child: TonePlaybackEmblem(
+                  playing: _playing || _startingPlay,
+                  highlighted: _toneChecked && _maskChecked,
+                  size: 124,
+                  accentColor: _previewMasking == true
+                      ? clinical.fsMode
+                      : clinical.standardMode,
+                  accentContainer: _previewMasking == true
+                      ? clinical.fsModeContainer
+                      : clinical.standardModeContainer,
+                ),
+              ),
+              const SizedBox(height: 8),
+              AnimatedSwitcher(
+                duration: const Duration(milliseconds: 220),
+                child: Text(
+                  (_playing || _startingPlay)
+                      ? (_previewMasking == true
+                            ? 'Playing masking check...'
+                            : 'Playing tone check...')
+                      : (_toneChecked && _maskChecked)
+                      ? 'Both checks completed. Confirm equipment range below.'
+                      : 'Play both output checks at 100% to verify equipment range.',
+                  key: ValueKey(
+                    '${_playing || _startingPlay}:$_previewMasking:$_toneChecked:$_maskChecked',
+                  ),
+                  textAlign: TextAlign.center,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: (_playing || _startingPlay)
+                        ? scheme.onSurface
+                        : scheme.onSurfaceVariant,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
               const SizedBox(height: 14),
               TonePlaybackButton(
                 playing: (_playing || _startingPlay) && _previewMasking == false,
@@ -1187,6 +1224,39 @@ class _CalibrationPageState extends State<CalibrationPage>
                   onContainerColor: onPhaseContainer,
                 ),
               ],
+              const SizedBox(height: 12),
+              Center(
+                child: TonePlaybackEmblem(
+                  playing: _playing || _startingPlay,
+                  highlighted: _played,
+                  size: 124,
+                  accentColor: phaseAccent,
+                  accentContainer: phaseContainer,
+                ),
+              ),
+              const SizedBox(height: 8),
+              AnimatedSwitcher(
+                duration: const Duration(milliseconds: 220),
+                child: Text(
+                  (_playing || _startingPlay)
+                      ? (isMasking
+                            ? 'Playing masking stimulus...'
+                            : 'Playing Tone...')
+                      : _played
+                      ? 'Stimulus finished. Enter measured dB SPL below.'
+                      : 'Tap Play to present this stimulus.',
+                  key: ValueKey(
+                    '${_playing || _startingPlay}:$isMasking:$_played',
+                  ),
+                  textAlign: TextAlign.center,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: (_playing || _startingPlay) || _played
+                        ? scheme.onSurface
+                        : scheme.onSurfaceVariant,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
               const SizedBox(height: 14),
               TonePlaybackButton(
                 playing: _playing || _startingPlay,

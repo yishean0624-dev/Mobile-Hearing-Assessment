@@ -315,9 +315,11 @@ class _HeadphoneSetupPageState extends State<HeadphoneSetupPage>
             alignment: Alignment.topCenter,
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 480),
-              child: ListView(
+              child: SingleChildScrollView(
                 padding: const EdgeInsets.fromLTRB(20, 12, 20, 28),
-                children: [
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
                   SetupProgress(
                     step: widget.volumeOnly ? 2 : (_volumeStep ? 4 : 3),
                     totalSteps: widget.volumeOnly ? 2 : 4,
@@ -508,46 +510,31 @@ class _HeadphoneSetupPageState extends State<HeadphoneSetupPage>
                         children: [
                           Row(
                             children: [
-                              Container(
-                                width: 48,
-                                height: 48,
-                                decoration: BoxDecoration(
-                                  color: scheme.secondaryContainer,
-                                  borderRadius: BorderRadius.circular(14),
-                                  border: Border.all(
-                                    color: scheme.secondary.withValues(
-                                      alpha: 0.16,
-                                    ),
+                              Expanded(
+                                child: Text(
+                                  'Sample Tone Calibration',
+                                  style: theme.textTheme.titleSmall?.copyWith(
+                                    fontWeight: FontWeight.w800,
                                   ),
                                 ),
-                                child: Icon(
-                                  Icons.volume_up_rounded,
-                                  color: scheme.secondary,
-                                  size: 24,
-                                ),
                               ),
-                              const SizedBox(width: 14),
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      'Sample Tone Calibration',
-                                      style: theme.textTheme.titleMedium
-                                          ?.copyWith(
-                                            fontWeight: FontWeight.w800,
-                                          ),
-                                    ),
-                                    const SizedBox(height: 2),
-                                    Text(
-                                      '1000 Hz reference audio',
-                                      style: theme.textTheme.bodySmall
-                                          ?.copyWith(
-                                            color: scheme.onSurfaceVariant,
-                                          ),
-                                    ),
-                                  ],
-                                ),
+                              const SizedBox(width: 8),
+                              StatusTag(
+                                label: (_playing || _busy)
+                                    ? 'Playing'
+                                    : _played
+                                    ? 'Ready'
+                                    : '1000 Hz',
+                                bg: (_playing || _busy)
+                                    ? scheme.secondaryContainer
+                                    : _played
+                                    ? clinical.standardModeContainer
+                                    : scheme.surfaceContainerLow,
+                                fg: (_playing || _busy)
+                                    ? scheme.onSecondaryContainer
+                                    : _played
+                                    ? clinical.onStandardModeContainer
+                                    : scheme.onSurfaceVariant,
                               ),
                             ],
                           ),
@@ -627,6 +614,37 @@ class _HeadphoneSetupPageState extends State<HeadphoneSetupPage>
                             ),
                           ),
                           const SizedBox(height: 16),
+
+                          // Unified pulsing headphones tone-playing emblem
+                          Center(
+                            child: TonePlaybackEmblem(
+                              playing: _playing || _busy,
+                              highlighted: _played,
+                              size: 132,
+                            ),
+                          ),
+                          const SizedBox(height: 10),
+                          AnimatedSwitcher(
+                            duration: const Duration(milliseconds: 220),
+                            switchInCurve: Curves.easeOutCubic,
+                            switchOutCurve: Curves.easeInCubic,
+                            child: Text(
+                              (_playing || _busy)
+                                  ? 'Playing Tone...'
+                                  : _played
+                                  ? 'Sample finished. Adjust volume or play again.'
+                                  : 'Tap Play sample to hear the 1000 Hz tone.',
+                              key: ValueKey('${_playing || _busy}:$_played'),
+                              textAlign: TextAlign.center,
+                              style: theme.textTheme.bodySmall?.copyWith(
+                                color: (_playing || _busy) || _played
+                                    ? scheme.onSurface
+                                    : scheme.onSurfaceVariant,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(height: 14),
 
                           TonePlaybackButton(
                             playing: _playing || _busy,
@@ -811,6 +829,7 @@ class _HeadphoneSetupPageState extends State<HeadphoneSetupPage>
                     ),
                   ],
                 ],
+                ),
               ),
             ),
           ),

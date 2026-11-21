@@ -5,6 +5,7 @@ import 'package:mobile_hearing_app/services/audio/device_audio.dart';
 import 'package:mobile_hearing_app/services/assessment_session.dart';
 
 import 'package:flutter/material.dart';
+import 'package:mobile_hearing_app/widgets/assessments/audiometry_test_view.dart';
 import 'package:mobile_hearing_app/widgets/assessments/standard_practice.dart';
 import 'package:mobile_hearing_app/app/theme/app_theme.dart';
 import 'package:mobile_hearing_app/services/audio/assessment/assessment_audio.dart';
@@ -40,7 +41,7 @@ class UnifiedAudiometryScreen extends StatefulWidget {
 }
 
 class _UnifiedAudiometryScreenState extends State<UnifiedAudiometryScreen>
-    with SingleTickerProviderStateMixin, WidgetsBindingObserver {
+    with WidgetsBindingObserver {
   bool isPracticeMode = true;
   bool _practiceCanAnswer = false;
   String? _practiceFeedback;
@@ -50,6 +51,8 @@ class _UnifiedAudiometryScreenState extends State<UnifiedAudiometryScreen>
   Map<String, dynamic> baselineNbL = {};
   Map<String, dynamic> baselineNbR = {};
   bool isPlaying = false;
+  bool _pendingTone = false;
+  bool _manuallyStopped = false;
   bool _awaitingResponse = false;
   StreamSubscription<void>? _toneCompletion;
   double vol = 0.4;
@@ -68,6 +71,13 @@ class _UnifiedAudiometryScreenState extends State<UnifiedAudiometryScreen>
       _suspended = false;
   int _audioRequest = 0;
   String? _audioError;
+  bool _volumeChanged = false;
+  bool _restoringVolume = false;
+  double? _currentVolume;
+  String? _volumeRestoreError;
+  final ValueNotifier<int> _interruptionRevision = ValueNotifier<int>(0);
+  bool _interruptionDialogOpen = false;
+  BuildContext? _interruptionDialogContext;
   bool hasReversed = false;
   int thresholdConfirmations = 0;
   GaussianProcess gp = GaussianProcess();
@@ -77,7 +87,6 @@ class _UnifiedAudiometryScreenState extends State<UnifiedAudiometryScreen>
   Map<String, dynamic> resL = {};
   Map<String, dynamic> resR = {};
   double savedLeftEarThreshold = 0.0;
-  late AnimationController _pulseController;
 
   @override
   void initState() {
@@ -109,10 +118,6 @@ class _UnifiedAudiometryScreenState extends State<UnifiedAudiometryScreen>
     pool = widget.mode == TestMode.standard
         ? [250, 500, 1000, 1500, 2000, 3000, 4000, 6000, 8000]
         : [500, 1000, 1500, 2000, 3000, 4000, 6000, 8000];
-    _pulseController = AnimationController(
-      vsync: this,
-      duration: const Duration(seconds: 1),
-    )..repeat(reverse: true);
   }
 
   Future<void> _checkAssets() async {
@@ -126,15 +131,162 @@ class _UnifiedAudiometryScreenState extends State<UnifiedAudiometryScreen>
         _assetsReady = missing.isEmpty;
         _audioError = missing.isEmpty ? null : 'Assessment audio files are unavailable. Contact the project maintainer.';
       });
+      _syncInterruptionDialog();
     } catch (_) {
       if (mounted) {
         setState(
           () => _audioError =
               'Unable to check assessment audio files. Please retry.',
         );
+        _syncInterruptionDialog();
       }
     } finally {
-      if (mounted) setState(() => _checkingAssets = false);
+      if (mounted) {
+        setState(() => _checkingAssets = false);
+        _syncInterruptionDialog();
+      }
+    }
+  }
+
+  bool get _shouldShowInterruptionDialog =>
+      !isPracticeMode &&
+      (_audioError != null || !_headphonesConnected || _volumeChanged) &&
+      !(widget.simulation && !_assetsReady);
+
+  void _syncInterruptionDialog() {
+    if (!mounted) return;
+    if (_shouldShowInterruptionDialog) {
+      if (_interruptionDialogOpen) {
+        _interruptionRevision.value++;
+        return;
+      }
+      _interruptionDialogOpen = true;
+      unawaited(
+        showDialog<void>(
+          context: context,
+          barrierDismissible: false,
+          builder: (dialogContext) {
+            _interruptionDialogContext = dialogContext;
+            return PopScope(
+              canPop: false,
+              child: ValueListenableBuilder<int>(
+                valueListenable: _interruptionRevision,
+                builder: (_, _, _) {
+                  return Dialog(
+                    backgroundColor: Colors.transparent,
+                    elevation: 0,
+                    insetPadding: const EdgeInsets.symmetric(
+                      horizontal: 24,
+                      vertical: 24,
+                    ),
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 400),
+                      child: _AssessmentStatusCard(
+                        headphonesConnected: _headphonesConnected,
+                        suspended: _suspended,
+                        assetsReady: _assetsReady,
+                        checkingAssets: _checkingAssets,
+                        isPracticeMode: false,
+                        canResumeTone: !isPlaying && !_busy && _assetsReady,
+                        volumeChanged: _volumeChanged && _headphonesConnected,
+                        restoringVolume: _restoringVolume,
+                        currentVolume: _currentVolume,
+                        targetVolume: AssessmentSession.mediaVolume,
+                        volumeRestoreError: _volumeRestoreError,
+                        message: !_headphonesConnected
+                            ? 'Assessment paused. Reconnect your headphones to continue.'
+                            : _volumeChanged
+                            ? 'Please do not adjust the phone volume during the test. Changing volume affects the accuracy of your results.'
+                            : (_audioError ?? ''),
+                        onRetryAssets: _checkAssets,
+                        onResumeTone: _volumeChanged && _headphonesConnected
+                            ? _restoreVolumeAndResume
+                            : _resumeFromInterruption,
+                        onExit: _exitFromInterruption,
+                      ),
+                    ),
+                  );
+                },
+              ),
+            );
+          },
+        ).whenComplete(() {
+          _interruptionDialogOpen = false;
+          _interruptionDialogContext = null;
+        }),
+      );
+    } else if (_interruptionDialogOpen) {
+      _closeInterruptionDialog();
+    }
+  }
+
+  Future<void> _restoreVolumeAndResume() async {
+    if (_restoringVolume || _suspended || !_headphonesConnected) return;
+    final target = AssessmentSession.mediaVolume;
+    if (target == null) {
+      _resumeFromInterruption();
+      return;
+    }
+    setState(() {
+      _restoringVolume = true;
+      _volumeRestoreError = null;
+    });
+    _interruptionRevision.value++;
+    try {
+      await DeviceAudio.setVolume(target);
+      final actual = await DeviceAudio.volume();
+      if (!mounted) return;
+      if ((actual - target).abs() <= .001) {
+        setState(() {
+          _restoringVolume = false;
+          _volumeChanged = false;
+          _currentVolume = actual;
+          _volumeRestoreError = null;
+          _audioError = null;
+        });
+        _closeInterruptionDialog();
+        _play();
+      } else {
+        setState(() {
+          _restoringVolume = false;
+          _currentVolume = actual;
+          _volumeRestoreError =
+              'Unable to restore the original media volume. Check the device and try again.';
+        });
+        _interruptionRevision.value++;
+      }
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _restoringVolume = false;
+        _volumeRestoreError =
+            'Unable to restore the original media volume. Check the device and try again.';
+      });
+      _interruptionRevision.value++;
+    }
+  }
+
+  void _closeInterruptionDialog() {
+    final dialogContext = _interruptionDialogContext;
+    if (dialogContext != null && dialogContext.mounted) {
+      Navigator.of(dialogContext).pop();
+    }
+    _interruptionDialogOpen = false;
+    _interruptionDialogContext = null;
+  }
+
+  void _resumeFromInterruption() {
+    if (_suspended || !_headphonesConnected) return;
+    _closeInterruptionDialog();
+    if (mounted) setState(() => _audioError = null);
+    _play();
+  }
+
+  void _exitFromInterruption() {
+    _stop();
+    _closeInterruptionDialog();
+    if (mounted && Navigator.canPop(context)) {
+      Navigator.pop(context);
     }
   }
 
@@ -160,20 +312,73 @@ class _UnifiedAudiometryScreenState extends State<UnifiedAudiometryScreen>
       connected = false;
     }
     _checkingConnection = false;
-    if (!mounted || connected == _headphonesConnected) {
+    if (!mounted) return;
+
+    if (connected != _headphonesConnected) {
+      if (!connected) _stop();
+      setState(() {
+        _headphonesConnected = connected;
+        _audioError = connected
+            ? 'Your headphones are reconnected and ready.'
+            : 'Assessment paused. Reconnect your headphones to continue.';
+      });
+      _syncInterruptionDialog();
       return;
     }
-    if (!connected) _stop();
-    setState(() {
-      _headphonesConnected = connected;
-      _audioError = connected
-          ? 'Headphones connected. Play the sample or tap Resume tone to continue.'
-          : 'Assessment paused. Reconnect your headphones to continue.';
-    });
+
+    // Monitor fixed media volume during active test
+    final targetVolume = AssessmentSession.mediaVolume;
+    if (connected &&
+        !isPracticeMode &&
+        !_suspended &&
+        !AssessmentSession.returnCheckRequired &&
+        !_restoringVolume &&
+        targetVolume != null) {
+      try {
+        final actual = await DeviceAudio.volume();
+        if (!mounted ||
+            _suspended ||
+            AssessmentSession.returnCheckRequired ||
+            _restoringVolume) {
+          return;
+        }
+        final changed = (actual - targetVolume).abs() > .001;
+        if (changed) {
+          final volumeMoved =
+              !_volumeChanged ||
+              _currentVolume == null ||
+              (actual - _currentVolume!).abs() > .001;
+          if (volumeMoved) {
+            if (!_volumeChanged) _stop();
+            setState(() {
+              _volumeChanged = true;
+              _currentVolume = actual;
+              _volumeRestoreError = null;
+            });
+            _syncInterruptionDialog();
+          }
+        } else if (_volumeChanged &&
+            (_currentVolume == null || (actual - _currentVolume!).abs() > .001)) {
+          setState(() => _currentVolume = actual);
+          _syncInterruptionDialog();
+        }
+      } catch (_) {
+        /* Transient volume read errors do not interrupt playback on their own. */
+      }
+    }
   }
 
   void _schedulePlay(Duration delay) {
     _playbackTimer?.cancel();
+    if (mounted) {
+      setState(() {
+        _pendingTone = true;
+        _manuallyStopped = false;
+      });
+    } else {
+      _pendingTone = true;
+      _manuallyStopped = false;
+    }
     _playbackTimer = Timer(delay, () {
       if (mounted && !_suspended && _assetsReady) _play();
     });
@@ -188,16 +393,25 @@ class _UnifiedAudiometryScreenState extends State<UnifiedAudiometryScreen>
         AssessmentSession.returnCheckRequired ||
         !_assetsReady ||
         _suspended ||
-        !_headphonesConnected) {
+        !_headphonesConnected ||
+        (!isPracticeMode && _volumeChanged)) {
       return;
     }
     if (AssessmentSession.ready && !widget.simulation) {
       await _checkConnection();
-      if (!mounted || !_headphonesConnected || _suspended || _busy) return;
+      if (!mounted ||
+          !_headphonesConnected ||
+          _suspended ||
+          _busy ||
+          (!isPracticeMode && _volumeChanged)) {
+        return;
+      }
     }
     final request = ++_audioRequest;
     setState(() {
       _busy = true;
+      _pendingTone = false;
+      _manuallyStopped = false;
       _audioError = null;
       _awaitingResponse = false;
       isPlaying = false;
@@ -215,9 +429,13 @@ class _UnifiedAudiometryScreenState extends State<UnifiedAudiometryScreen>
           isPlaying = false;
           _audioError = 'Audio playback failed. Check the assessment audio and try again.';
         });
+        _syncInterruptionDialog();
       }
     } finally {
-      if (mounted && request == _audioRequest) setState(() => _busy = false);
+      if (mounted && request == _audioRequest) {
+        setState(() => _busy = false);
+        if (_interruptionDialogOpen) _interruptionRevision.value++;
+      }
     }
   }
 
@@ -278,7 +496,10 @@ class _UnifiedAudiometryScreenState extends State<UnifiedAudiometryScreen>
     if (!_assetsReady || _busy || _suspended || !_headphonesConnected) return;
     _startedAt ??= DateTime.now().toUtc();
     _stop();
-    setState(() => isPracticeMode = false);
+    setState(() {
+      isPracticeMode = false;
+      _audioError = null;
+    });
     _startNewFreq(1000);
   }
 
@@ -320,7 +541,7 @@ class _UnifiedAudiometryScreenState extends State<UnifiedAudiometryScreen>
   }
 
   void _play() {
-    if (_busy || !_assetsReady || _suspended) return;
+    if (_busy || !_assetsReady || _suspended || _awaitingResponse) return;
     double toneBal = left ? -1.0 : 1.0;
     String noiseFile = '';
     double maskBal = 0.0;
@@ -365,9 +586,11 @@ class _UnifiedAudiometryScreenState extends State<UnifiedAudiometryScreen>
     );
   }
 
-  void _stop() {
+  void _stop({bool manual = false}) {
     _practiceCanAnswer = false;
     _awaitingResponse = false;
+    _pendingTone = false;
+    _manuallyStopped = manual;
     ++_audioRequest;
     _playbackTimer?.cancel();
     unawaited(
@@ -485,25 +708,78 @@ class _UnifiedAudiometryScreenState extends State<UnifiedAudiometryScreen>
     showDialog(
       context: context,
       barrierDismissible: false,
-      builder: (c) => AlertDialog(
-        title: Text(t('left_ear') + " Done"),
-        actions: [
-          TextButton(
-            onPressed: () {
-              Navigator.pop(c);
-              setState(() {
-                left = false;
-                freq = 1000;
-                testedL.clear();
-                testedR.clear();
-                confidence = 0;
-              });
-              _startNewFreq(1000);
-            },
-            child: const Text("Start Right Ear"),
+      builder: (c) {
+        final theme = Theme.of(c);
+        final scheme = theme.colorScheme;
+        final palette =
+            theme.extension<ClinicalPalette>() ?? ClinicalPalette.light;
+        final isFs = widget.mode == TestMode.fsTest;
+        final accent = isFs ? palette.fsMode : palette.standardMode;
+        final container = isFs
+            ? palette.fsModeContainer
+            : palette.standardModeContainer;
+        return AlertDialog(
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(22),
           ),
-        ],
-      ),
+          icon: Container(
+            width: 52,
+            height: 52,
+            decoration: BoxDecoration(
+              color: container,
+              borderRadius: BorderRadius.circular(16),
+            ),
+            child: Icon(Icons.check_circle_rounded, color: accent, size: 28),
+          ),
+          title: Text(
+            '${t('left_ear')} Done',
+            textAlign: TextAlign.center,
+            style: theme.textTheme.titleLarge?.copyWith(
+              fontWeight: FontWeight.w800,
+              color: scheme.onSurface,
+            ),
+          ),
+          content: Text(
+            'Left ear screening is complete. Keep your headphones in place and continue when you are ready to test your right ear.',
+            textAlign: TextAlign.center,
+            style: theme.textTheme.bodyMedium?.copyWith(
+              color: scheme.onSurfaceVariant,
+              height: 1.45,
+            ),
+          ),
+          actionsAlignment: MainAxisAlignment.center,
+          actions: [
+            SizedBox(
+              width: double.infinity,
+              child: FilledButton(
+                style: FilledButton.styleFrom(
+                  backgroundColor: accent,
+                  foregroundColor: scheme.onPrimary,
+                  minimumSize: const Size.fromHeight(48),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                ),
+                onPressed: () {
+                  Navigator.pop(c);
+                  setState(() {
+                    left = false;
+                    freq = 1000;
+                    testedL.clear();
+                    testedR.clear();
+                    confidence = 0;
+                  });
+                  _startNewFreq(1000);
+                },
+                child: const Text(
+                  'Start Right Ear',
+                  style: TextStyle(fontWeight: FontWeight.w700),
+                ),
+              ),
+            ),
+          ],
+        );
+      },
     );
   }
 
@@ -514,34 +790,80 @@ class _UnifiedAudiometryScreenState extends State<UnifiedAudiometryScreen>
       showDialog(
         context: context,
         barrierDismissible: false,
-        builder: (c) => AlertDialog(
-          title: const Text(
-            "Phase 1 Complete",
-            style: TextStyle(color: Colors.purple, fontWeight: FontWeight.bold),
-          ),
-          content: const Text(
-            "Baseline Narrowband data acquired.\n\nPlease keep the headphones on. We are now starting the Notched-Noise Phase 2.",
-          ),
-          actions: [
-            TextButton(
-              onPressed: () {
-                Navigator.pop(c);
-                setState(() {
-                  isNotchPhase = true;
-                  left = true;
-                  freq = 1000;
-                  resL.clear();
-                  resR.clear();
-                  testedL.clear();
-                  testedR.clear();
-                  confidence = 0;
-                });
-                _startNewFreq(1000);
-              },
-              child: const Text("Start Phase 2"),
+        builder: (c) {
+          final theme = Theme.of(c);
+          final scheme = theme.colorScheme;
+          final palette =
+              theme.extension<ClinicalPalette>() ?? ClinicalPalette.light;
+          return AlertDialog(
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(22),
             ),
-          ],
-        ),
+            icon: Container(
+              width: 52,
+              height: 52,
+              decoration: BoxDecoration(
+                color: palette.fsModeContainer,
+                borderRadius: BorderRadius.circular(16),
+              ),
+              child: Icon(
+                Icons.analytics_rounded,
+                color: palette.fsMode,
+                size: 28,
+              ),
+            ),
+            title: Text(
+              'Phase 1 Complete',
+              textAlign: TextAlign.center,
+              style: theme.textTheme.titleLarge?.copyWith(
+                color: scheme.onSurface,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+            content: Text(
+              'Baseline Narrowband data acquired.\n\nPlease keep the headphones on. We are now starting the Notched-Noise Phase 2.',
+              textAlign: TextAlign.center,
+              style: theme.textTheme.bodyMedium?.copyWith(
+                color: scheme.onSurfaceVariant,
+                height: 1.45,
+              ),
+            ),
+            actionsAlignment: MainAxisAlignment.center,
+            actions: [
+              SizedBox(
+                width: double.infinity,
+                child: FilledButton(
+                  style: FilledButton.styleFrom(
+                    backgroundColor: palette.fsMode,
+                    foregroundColor: scheme.onSecondary,
+                    minimumSize: const Size.fromHeight(48),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                  ),
+                  onPressed: () {
+                    Navigator.pop(c);
+                    setState(() {
+                      isNotchPhase = true;
+                      left = true;
+                      freq = 1000;
+                      resL.clear();
+                      resR.clear();
+                      testedL.clear();
+                      testedR.clear();
+                      confidence = 0;
+                    });
+                    _startNewFreq(1000);
+                  },
+                  child: const Text(
+                    'Start Phase 2',
+                    style: TextStyle(fontWeight: FontWeight.w700),
+                  ),
+                ),
+              ),
+            ],
+          );
+        },
       );
       return;
     }
@@ -635,33 +957,32 @@ class _UnifiedAudiometryScreenState extends State<UnifiedAudiometryScreen>
       _stop();
       setState(
         () => _audioError = isPracticeMode
-            ? 'Audio paused. Return to the app and play the sample again.'
-            : 'Assessment paused. Return to the app and tap Resume tone.',
+            ? 'Playback paused while away.'
+            : 'Playback paused while you left the app.',
       );
+      _syncInterruptionDialog();
     } else if (state == AppLifecycleState.resumed) {
       setState(() {
         _suspended = false;
-        if (_audioError ==
-            'Audio paused. Return to the app and play the sample again.') {
-          _audioError = 'Audio paused. Play the sample again to continue.';
-        } else if (_audioError ==
-            'Assessment paused. Return to the app and tap Resume tone.') {
-          _audioError =
-              'Assessment paused. Tap Resume tone to repeat the current tone.';
+        if (_audioError == 'Playback paused while away.') {
+          _audioError = 'Playback paused while away. Play the sample again when ready.';
+        } else if (_audioError == 'Playback paused while you left the app.') {
+          _audioError = 'The current tone will replay from the start.';
         }
       });
+      _syncInterruptionDialog();
     }
   }
 
   @override
   void dispose() {
+    _interruptionRevision.dispose();
     unawaited(_toneCompletion?.cancel());
     _connectionTimer?.cancel();
     ++_audioRequest;
     WidgetsBinding.instance.removeObserver(this);
     _playbackTimer?.cancel();
     unawaited(_audioSession.close().catchError((Object _) {}));
-    _pulseController.dispose();
     super.dispose();
   }
 
@@ -677,126 +998,92 @@ class _UnifiedAudiometryScreenState extends State<UnifiedAudiometryScreen>
     final scheme = theme.colorScheme;
 
     return Scaffold(
-      backgroundColor: isStandardPractice ? scheme.surface : Colors.white,
+      backgroundColor: scheme.surface,
       appBar: AppBar(
-        backgroundColor: isStandardPractice ? Colors.transparent : null,
-        elevation: isStandardPractice ? 0 : null,
+        backgroundColor: Colors.transparent,
+        elevation: 0,
+        scrolledUnderElevation: 0,
         actions: [
           if (widget.simulation)
-            TextButton(
-              onPressed: () {
-                _stop();
-                if (isPracticeMode) {
-                  setState(() => isPracticeMode = false);
-                  return;
-                }
-                final target = left ? resL : resR;
-                for (final frequency in pool) {
-                  target[frequency.toInt().toString()] = left ? 0.3 : 0.4;
-                }
-                left ? _switch() : _finish();
-              },
-              child: const Text('Skip'),
+            Padding(
+              padding: const EdgeInsets.only(right: 12),
+              child: TextButton.icon(
+                onPressed: () {
+                  _stop();
+                  if (isPracticeMode) {
+                    setState(() => isPracticeMode = false);
+                    return;
+                  }
+                  final target = left ? resL : resR;
+                  for (final frequency in pool) {
+                    target[frequency.toInt().toString()] = left ? 0.3 : 0.4;
+                  }
+                  left ? _switch() : _finish();
+                },
+                icon: const Icon(Icons.skip_next_rounded, size: 20),
+                label: const Text('Skip'),
+              ),
             ),
         ],
         title: Text(
           title,
-          style: isStandardPractice
-              ? TextStyle(color: scheme.onSurface, fontWeight: FontWeight.w700)
-              : TextStyle(
-                  color: widget.mode == TestMode.fsTest
-                      ? Colors.purple
-                      : Colors.black,
-                ),
+          style: TextStyle(
+            color: scheme.onSurface,
+            fontWeight: FontWeight.w700,
+          ),
         ),
-        leadingWidth: isStandardPractice ? 64 : null,
-        leading: isStandardPractice
-            ? CircleBackButton(
-                tooltip: 'Close practice',
-                onTap: () {
-                  _stop();
-                  Navigator.pop(context);
-                },
-              )
-            : IconButton(
-                icon: const Icon(Icons.close),
-                onPressed: () {
-                  _stop();
-                  Navigator.pop(context);
-                },
-              ),
+        leadingWidth: 64,
+        leading: CircleBackButton(
+          tooltip: isPracticeMode ? 'Close practice' : 'Close assessment',
+          onTap: () {
+            _stop();
+            Navigator.pop(context);
+          },
+        ),
       ),
-      body: Column(
-        children: [
-          if (!isStandardPractice)
-            TextButton.icon(
-              onPressed: _stop,
-              icon: const Icon(Icons.stop_circle_outlined),
-              label: const Text('Stop audio'),
-            ),
-          if (widget.simulation)
-            isStandardPractice
-                ? Padding(
-                    padding: const EdgeInsets.fromLTRB(20, 4, 20, 8),
-                    child: ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 480),
-                      child: const SimulationBanner(
-                        message: 'Simulation — Skip fills example values. Results are not saved to history.',
+      body: SafeArea(
+        child: isPracticeMode
+            ? Column(
+                children: [
+                  if (widget.simulation)
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(20, 4, 20, 8),
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 480),
+                        child: const SimulationBanner(
+                          message:
+                              'Simulation — Skip fills example values. Results are not saved to history.',
+                        ),
                       ),
                     ),
-                  )
-                : const Text(
-                    'Simulation — Skip fills example values. Results are not saved to history.',
+                  if (_checkingAssets) const LinearProgressIndicator(),
+                  if ((_audioError != null || !_headphonesConnected) &&
+                      !isStandardPractice)
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(20, 4, 20, 8),
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 480),
+                        child: _AssessmentStatusCard(
+                          headphonesConnected: _headphonesConnected,
+                          suspended: _suspended,
+                          assetsReady: _assetsReady,
+                          checkingAssets: _checkingAssets,
+                          isPracticeMode: true,
+                          canResumeTone: false,
+                          message: !_headphonesConnected
+                              ? 'Practice paused. Reconnect your headphones to continue.'
+                              : (_audioError ?? ''),
+                          onRetryAssets: _checkAssets,
+                          onResumeTone: _playSample,
+                        ),
+                      ),
+                    ),
+                  Expanded(
+                    child: SingleChildScrollView(child: _buildPracticeUI()),
                   ),
-          if (!isStandardPractice)
-            const Padding(
-              padding: EdgeInsets.all(12),
-              child: Text(
-                'Research prototype: levels are uncalibrated and results are not clinically validated.',
-                textAlign: TextAlign.center,
-              ),
-            ),
-          if (_checkingAssets) const LinearProgressIndicator(),
-          if ((_audioError != null || !_headphonesConnected) &&
-              !(isPracticeMode && widget.mode == TestMode.standard))
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 480),
-                child: _AssessmentStatusCard(
-                  headphonesConnected: _headphonesConnected,
-                  suspended: _suspended,
-                  assetsReady: _assetsReady,
-                  checkingAssets: _checkingAssets,
-                  isPracticeMode: isPracticeMode,
-                  canResumeTone:
-                      !isPracticeMode && !isPlaying && !_busy && _assetsReady,
-                  message: !_headphonesConnected
-                      ? 'Assessment paused. Reconnect your headphones to continue.'
-                      : (_audioError ?? ''),
-                  onRetryAssets: _checkAssets,
-                  onResumeTone: _play,
-                ),
-              ),
-            )
-          else ...[
-            if (!_assetsReady && !_checkingAssets)
-              TextButton(
-                onPressed: _checkAssets,
-                child: const Text('Retry audio check'),
-              ),
-            if (!isPracticeMode && !isPlaying && !_busy && _assetsReady)
-              TextButton(
-                onPressed: _suspended || !_headphonesConnected ? null : _play,
-                child: const Text('Resume tone'),
-              ),
-          ],
-          Expanded(
-            child: isPracticeMode
-                ? SingleChildScrollView(child: _buildPracticeUI())
-                : SingleChildScrollView(child: _buildTestUI()),
-          ),
-        ],
+                ],
+              )
+            : SingleChildScrollView(child: _buildTestUI()),
       ),
     );
   }
@@ -838,250 +1125,169 @@ class _UnifiedAudiometryScreenState extends State<UnifiedAudiometryScreen>
         onStart: _startRealTest,
       );
     }
-    bool isFs = widget.mode == TestMode.fsTest;
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
     final clinical =
-        Theme.of(context).extension<ClinicalPalette>() ?? ClinicalPalette.light;
-    Color pCol = isFs ? clinical.fsMode : clinical.standardMode;
+        theme.extension<ClinicalPalette>() ?? ClinicalPalette.light;
     final canPlaySample =
         _assetsReady && !_busy && !_suspended && _headphonesConnected;
+    final anySamplePlaying = isPlayingSample || isPlayingSampleNoise;
 
-    return Center(
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Icon(Icons.school, size: 80, color: pCol),
-          const SizedBox(height: 20),
-          Text(
-            t('practice_mode'),
-            style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
-          ),
-          const SizedBox(height: 10),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 32),
-            child: Text(
-              isFs
-                  ? "Listen to a sample test tone and the specialized background masking noise so you know what to expect."
-                  : t('listen_sample'),
-              textAlign: TextAlign.center,
-              style: const TextStyle(fontSize: 16, color: Colors.grey),
-            ),
-          ),
-          const SizedBox(height: 40),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 24),
-            child: isFs
-                ? Column(
-                    children: [
-                      TonePlaybackButton(
-                        playing: isPlayingSample,
-                        enabled: canPlaySample,
-                        playLabel: t('play_sample'),
-                        stopLabel: t('stop_sample'),
-                        idleBackgroundColor: clinical.fsModeContainer,
-                        idleForegroundColor: clinical.onFsModeContainer,
-                        onPlay: _playSample,
-                        onStop: _stopSample,
-                      ),
-                      const SizedBox(height: 12),
-                      TonePlaybackButton(
-                        playing: isPlayingSampleNoise,
-                        enabled: canPlaySample,
-                        playLabel: 'Play Sample Noise',
-                        stopLabel: 'Stop Sample Noise',
-                        playIcon: Icons.blur_on_rounded,
-                        idleBackgroundColor: clinical.fsModeContainer,
-                        idleForegroundColor: clinical.onFsModeContainer,
-                        onPlay: _playSampleNoise,
-                        onStop: _stopSampleNoise,
-                      ),
-                    ],
-                  )
-                : TonePlaybackButton(
-                    playing: isPlayingSample || _busy,
-                    enabled: canPlaySample,
-                    playLabel: t('play_sample'),
-                    stopLabel: t('stop_sample'),
-                    onPlay: _playSample,
-                    onStop: _stopSample,
-                  ),
-          ),
-          const SizedBox(height: 40),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 32),
-            child: ElevatedButton(
-              style: ElevatedButton.styleFrom(
-                backgroundColor: Colors.green,
-                foregroundColor: Colors.white,
-                padding: const EdgeInsets.symmetric(vertical: 20),
-                minimumSize: const Size(double.infinity, 60),
-              ),
-              onPressed:
-                  !_assetsReady || _busy || _suspended || !_headphonesConnected
-                  ? null
-                  : _startRealTest,
-              child: Text(
-                t('start_actual_test'),
-                style: const TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.bold,
+    return Align(
+      alignment: Alignment.topCenter,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 480),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 8, 20, 28),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Align(
+                alignment: Alignment.centerLeft,
+                child: StatusTag(
+                  label: t('practice_mode'),
+                  icon: Icons.headphones_rounded,
+                  bg: clinical.fsModeContainer,
+                  fg: clinical.onFsModeContainer,
                 ),
               ),
-            ),
+              const SizedBox(height: 8),
+              Text(
+                'Try it before you begin',
+                style: theme.textTheme.titleLarge?.copyWith(
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: -0.3,
+                ),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                'Listen to a sample test tone and the background masking noise so you know what to expect.',
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: scheme.onSurfaceVariant,
+                  height: 1.4,
+                ),
+              ),
+              const SizedBox(height: 16),
+              AccentCard(
+                accentGradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [
+                    clinical.fsMode,
+                    Color.lerp(clinical.fsMode, const Color(0xFF9D6FF3), 0.5)!,
+                  ],
+                ),
+                padding: const EdgeInsets.all(20),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            'Listen to the samples',
+                            style: theme.textTheme.titleSmall?.copyWith(
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        StatusTag(
+                          label: anySamplePlaying ? 'Playing' : '1000 Hz',
+                          bg: anySamplePlaying
+                              ? scheme.secondaryContainer
+                              : scheme.surfaceContainerLow,
+                          fg: anySamplePlaying
+                              ? scheme.onSecondaryContainer
+                              : scheme.onSurfaceVariant,
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 18),
+                    Center(
+                      child: TonePlaybackEmblem(
+                        playing: anySamplePlaying,
+                        accentColor: clinical.fsMode,
+                        accentContainer: clinical.fsModeContainer,
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+                    Text(
+                      isPlayingSample
+                          ? t('playing_tone')
+                          : isPlayingSampleNoise
+                          ? 'Playing masking noise...'
+                          : 'Keep your headphones on and play a sample below.',
+                      textAlign: TextAlign.center,
+                      style: theme.textTheme.bodyMedium?.copyWith(
+                        color: anySamplePlaying
+                            ? scheme.onSurface
+                            : scheme.onSurfaceVariant,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    TonePlaybackButton(
+                      playing: isPlayingSample,
+                      enabled: canPlaySample,
+                      playLabel: t('play_sample'),
+                      stopLabel: t('stop_sample'),
+                      idleBackgroundColor: clinical.fsModeContainer,
+                      idleForegroundColor: clinical.onFsModeContainer,
+                      onPlay: _playSample,
+                      onStop: _stopSample,
+                    ),
+                    const SizedBox(height: 10),
+                    TonePlaybackButton(
+                      playing: isPlayingSampleNoise,
+                      enabled: canPlaySample,
+                      playLabel: 'Play Sample Noise',
+                      stopLabel: 'Stop Sample Noise',
+                      playIcon: Icons.blur_on_rounded,
+                      idleBackgroundColor: clinical.fsModeContainer,
+                      idleForegroundColor: clinical.onFsModeContainer,
+                      onPlay: _playSampleNoise,
+                      onStop: _stopSampleNoise,
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 18),
+              GradientActionButton(
+                enabled: canPlaySample,
+                label: t('start_actual_test'),
+                icon: Icons.arrow_forward_rounded,
+                onPressed: _startRealTest,
+              ),
+            ],
           ),
-        ],
+        ),
       ),
     );
   }
 
   Widget _buildTestUI() {
-    Color tCol = widget.mode == TestMode.standard ? Colors.blue : Colors.purple;
-    return Padding(
-      padding: const EdgeInsets.all(24),
-      child: Column(
-        children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 12,
-                  vertical: 6,
-                ),
-                decoration: BoxDecoration(
-                  color: tCol.withOpacity(0.1),
-                  borderRadius: BorderRadius.circular(20),
-                ),
-                child: Text(
-                  left ? t('left_ear') : t('right_ear'),
-                  style: TextStyle(color: tCol, fontWeight: FontWeight.bold),
-                ),
-              ),
-              Text(
-                "${t('ai_confidence')}: ${(confidence * 100).toInt()}%",
-                style: const TextStyle(color: Colors.grey),
-              ),
-            ],
-          ),
-          const SizedBox(height: 10),
-          LinearProgressIndicator(
-            value: confidence,
-            backgroundColor: Colors.grey.shade100,
-            color: tCol,
-          ),
-          const SizedBox(height: 24),
-          if (widget.mode == TestMode.fsTest)
-            Container(
-              margin: const EdgeInsets.only(bottom: 20),
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: Colors.purple.shade50,
-                borderRadius: BorderRadius.circular(8),
-                border: Border.all(color: Colors.purple.shade200),
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const Icon(Icons.analytics, color: Colors.purple),
-                  const SizedBox(width: 8),
-                  Flexible(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          isNotchPhase
-                              ? "NOTCHED-NOISE ACTIVE"
-                              : "NARROWBAND ACTIVE",
-                          style: const TextStyle(
-                            color: Colors.purple,
-                            fontWeight: FontWeight.bold,
-                            fontSize: 12,
-                          ),
-                        ),
-                        const Text(
-                          "Masking same ear",
-                          style: TextStyle(color: Colors.purple, fontSize: 10),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          AnimatedBuilder(
-            animation: _pulseController,
-            builder: (context, child) => Container(
-              height: 200,
-              width: 200,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: isPlaying
-                    ? tCol.withOpacity(0.1 + (_pulseController.value * 0.1))
-                    : Colors.grey.shade50,
-                border: Border.all(
-                  color: isPlaying
-                      ? tCol.withOpacity(0.5)
-                      : Colors.grey.shade200,
-                  width: 2,
-                ),
-              ),
-              child: Center(
-                child: Icon(
-                  Icons.headphones,
-                  size: 80,
-                  color: isPlaying ? tCol : Colors.grey.shade300,
-                ),
-              ),
-            ),
-          ),
-          const SizedBox(height: 20),
-          Text(
-            isPlaying
-                ? t('playing_tone')
-                : (_awaitingResponse
-                      ? 'Tone finished. Did you hear it?'
-                      : t('preparing')),
-            style: TextStyle(color: Colors.grey.shade600, fontSize: 16),
-          ),
-          const SizedBox(height: 5),
-          const SizedBox(height: 24),
-          Text(
-            t('can_you_hear'),
-            style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-          ),
-          const SizedBox(height: 20),
-          Row(
-            children: [
-              Expanded(
-                child: ElevatedButton(
-                  onPressed: _awaitingResponse && !_busy && !_suspended
-                      ? _no
-                      : null,
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: Colors.red.shade50,
-                    foregroundColor: Colors.red,
-                    padding: const EdgeInsets.symmetric(vertical: 18),
-                  ),
-                  child: Text(t('no')),
-                ),
-              ),
-              const SizedBox(width: 20),
-              Expanded(
-                child: ElevatedButton(
-                  onPressed: _awaitingResponse && !_busy && !_suspended
-                      ? _yes
-                      : null,
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: tCol,
-                    foregroundColor: Colors.white,
-                    padding: const EdgeInsets.symmetric(vertical: 18),
-                  ),
-                  child: Text(t('yes')),
-                ),
-              ),
-            ],
-          ),
-        ],
-      ),
+    return AudiometryTestView(
+      mode: widget.mode,
+      left: left,
+      isNotchPhase: isNotchPhase,
+      confidence: confidence,
+      isPlaying: isPlaying,
+      pendingTone: _pendingTone,
+      manuallyStopped: _manuallyStopped,
+      awaitingResponse: _awaitingResponse,
+      busy: _busy,
+      suspended: _suspended,
+      assetsReady: _assetsReady,
+      checkingAssets: _checkingAssets,
+      headphonesConnected: _headphonesConnected,
+      interruptionActive: _shouldShowInterruptionDialog,
+      simulation: widget.simulation,
+      onStop: () => _stop(manual: true),
+      onResumeTone: _play,
+      onRetryAssets: _checkAssets,
+      onYes: _yes,
+      onNo: _no,
     );
   }
 }
@@ -1097,6 +1303,12 @@ class _AssessmentStatusCard extends StatelessWidget {
     required this.message,
     required this.onRetryAssets,
     required this.onResumeTone,
+    this.volumeChanged = false,
+    this.restoringVolume = false,
+    this.currentVolume,
+    this.targetVolume,
+    this.volumeRestoreError,
+    this.onExit,
   });
 
   final bool headphonesConnected;
@@ -1108,6 +1320,12 @@ class _AssessmentStatusCard extends StatelessWidget {
   final String message;
   final VoidCallback onRetryAssets;
   final VoidCallback onResumeTone;
+  final bool volumeChanged;
+  final bool restoringVolume;
+  final double? currentVolume;
+  final double? targetVolume;
+  final String? volumeRestoreError;
+  final VoidCallback? onExit;
 
   @override
   Widget build(BuildContext context) {
@@ -1116,12 +1334,16 @@ class _AssessmentStatusCard extends StatelessWidget {
     final palette = theme.extension<ClinicalPalette>() ?? ClinicalPalette.light;
 
     final isDisconnected = !headphonesConnected;
+    final isVolumeAlert = !isDisconnected && volumeChanged;
     final isReconnected =
         headphonesConnected &&
-        message ==
-            'Headphones connected. Play the sample or tap Resume tone to continue.';
+        !isVolumeAlert &&
+        message == 'Your headphones are reconnected and ready.';
     final isLifecyclePause =
-        headphonesConnected && !isReconnected && message.contains('paused');
+        headphonesConnected &&
+        !isVolumeAlert &&
+        !isReconnected &&
+        (message.contains('paused') || message.contains('replay from the start'));
     final isReadyNotice = isReconnected || isLifecyclePause;
 
     final accentGradient = isReadyNotice
@@ -1142,6 +1364,8 @@ class _AssessmentStatusCard extends StatelessWidget {
 
     final icon = isDisconnected
         ? Icons.headset_off_rounded
+        : isVolumeAlert
+        ? Icons.volume_up_rounded
         : isReconnected
         ? Icons.headset_rounded
         : isLifecyclePause
@@ -1150,6 +1374,8 @@ class _AssessmentStatusCard extends StatelessWidget {
 
     final tagLabel = isDisconnected
         ? 'HEADPHONES DISCONNECTED'
+        : isVolumeAlert
+        ? 'VOLUME CHANGED'
         : isReconnected
         ? 'READY TO RESUME'
         : isLifecyclePause
@@ -1158,6 +1384,8 @@ class _AssessmentStatusCard extends StatelessWidget {
 
     final title = isDisconnected
         ? 'Reconnect your headphones'
+        : isVolumeAlert
+        ? 'Keep media volume fixed'
         : isReconnected
         ? 'Headphones connected'
         : isLifecyclePause
@@ -1216,6 +1444,87 @@ class _AssessmentStatusCard extends StatelessWidget {
               ),
             ],
           ),
+          if (isVolumeAlert && targetVolume != null) ...[
+            const SizedBox(height: 14),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+              decoration: BoxDecoration(
+                color: scheme.surfaceContainerLow,
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(
+                  color: scheme.outlineVariant.withValues(alpha: 0.65),
+                ),
+              ),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Current',
+                          style: theme.textTheme.labelSmall?.copyWith(
+                            color: scheme.onSurfaceVariant,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          currentVolume == null
+                              ? '--%'
+                              : '${(currentVolume! * 100).round()}%',
+                          style: theme.textTheme.titleSmall?.copyWith(
+                            color: scheme.error,
+                            fontWeight: FontWeight.w800,
+                            fontFeatures: const [FontFeature.tabularFigures()],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  Icon(
+                    Icons.arrow_forward_rounded,
+                    size: 18,
+                    color: scheme.onSurfaceVariant,
+                  ),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      children: [
+                        Text(
+                          'Original',
+                          style: theme.textTheme.labelSmall?.copyWith(
+                            color: scheme.onSurfaceVariant,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          '${(targetVolume! * 100).round()}%',
+                          style: theme.textTheme.titleSmall?.copyWith(
+                            color: palette.standardMode,
+                            fontWeight: FontWeight.w800,
+                            fontFeatures: const [FontFeature.tabularFigures()],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+          if (isVolumeAlert && volumeRestoreError != null) ...[
+            const SizedBox(height: 10),
+            Text(
+              volumeRestoreError!,
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: scheme.error,
+                fontWeight: FontWeight.w600,
+                height: 1.35,
+              ),
+            ),
+          ],
           if (!assetsReady && !checkingAssets) ...[
             const SizedBox(height: 14),
             OutlinedButton.icon(
@@ -1230,13 +1539,30 @@ class _AssessmentStatusCard extends StatelessWidget {
               ),
             ),
           ],
-          if (!isPracticeMode && canResumeTone) ...[
+          if (!isPracticeMode && (isVolumeAlert || canResumeTone)) ...[
             const SizedBox(height: 14),
             GradientActionButton(
-              enabled: !suspended && headphonesConnected,
-              label: 'Resume tone',
-              icon: Icons.play_arrow_rounded,
+              enabled: !suspended && headphonesConnected && !restoringVolume,
+              loading: restoringVolume,
+              label: isVolumeAlert ? 'Restore volume & resume' : 'Resume tone',
+              icon: isVolumeAlert
+                  ? Icons.restore_rounded
+                  : Icons.play_arrow_rounded,
               onPressed: onResumeTone,
+            ),
+          ],
+          if (onExit != null) ...[
+            const SizedBox(height: 6),
+            TextButton(
+              onPressed: onExit,
+              style: TextButton.styleFrom(
+                foregroundColor: scheme.onSurfaceVariant,
+                minimumSize: const Size.fromHeight(40),
+              ),
+              child: const Text(
+                'Exit assessment',
+                style: TextStyle(fontWeight: FontWeight.w600),
+              ),
             ),
           ],
         ],
