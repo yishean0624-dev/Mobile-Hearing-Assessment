@@ -10,7 +10,9 @@ class CalibrationRun {
     6000,
     8000,
   ];
-  static const count = 180;
+  static const count = 360;
+  final bool includesMasking;
+  int get totalCount => includesMasking ? count : 180;
   final Map<String, String> equipment;
   final double mediaVolume;
   final String createdAt;
@@ -18,35 +20,44 @@ class CalibrationRun {
   CalibrationRun({
     required this.equipment,
     required this.mediaVolume,
+    this.includesMasking = true,
     String? createdAt,
     Map<int, double>? readings,
   }) : createdAt = createdAt ?? DateTime.now().toUtc().toIso8601String(),
        readings = readings ?? {};
   static int frequency(int index) => frequencies[(index % 90) ~/ 10];
   static double volume(int index) => (index % 10 + 1) / 10;
-  static String ear(int index) => index < 90 ? 'Left' : 'Right';
+  static String ear(int index) => index % 180 < 90 ? 'Left' : 'Right';
+  static bool isMasking(int index) => index >= 180;
+  static String stimulus(int index) =>
+      isMasking(index) ? 'Masking noise' : 'Pure tone';
+  static String file(int index) => isMasking(index)
+      ? 'noise_${frequency(index)}_nb.wav'
+      : 'tone_${frequency(index)}.wav';
   int get nextIndex {
-    for (var i = 0; i < count; i++) {
+    for (var i = 0; i < totalCount; i++) {
       if (!readings.containsKey(i)) return i;
     }
-    return count;
+    return totalCount;
   }
 
   void record(int index, double value) {
-    if (index < 0 || index >= count || !value.isFinite) {
+    if (index < 0 || index >= totalCount || !value.isFinite) {
       throw ArgumentError('Invalid measurement');
     }
     readings[index] = value;
   }
 
   Map<String, dynamic> toJson() => {
-    'schemaVersion': 1,
+    'schemaVersion': 2,
+    'includesMasking': includesMasking,
     'equipment': equipment,
     'mediaVolume': mediaVolume,
     'createdAt': createdAt,
     'readings': readings.map((key, value) => MapEntry('$key', value)),
   };
   factory CalibrationRun.fromJson(Map<String, dynamic> json) => CalibrationRun(
+    includesMasking: json['includesMasking'] == true,
     equipment: Map<String, String>.from(json['equipment'] as Map),
     mediaVolume: (json['mediaVolume'] as num).toDouble(),
     createdAt: json['createdAt'] as String,

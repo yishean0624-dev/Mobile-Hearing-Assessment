@@ -785,7 +785,7 @@ class _UnifiedAudiometryScreenState extends State<UnifiedAudiometryScreen>
   Widget _buildPracticeUI() {
     if (widget.mode == TestMode.standard) {
       return StandardPractice(
-        enableAutoTour: widget.enablePracticeTour,
+        enableAutoTour: widget.enablePracticeTour && !widget.simulation,
         playing: isPlayingSample || _busy,
         ready: _assetsReady && !_busy && !_suspended && _headphonesConnected,
         canAnswer: _practiceCanAnswer,

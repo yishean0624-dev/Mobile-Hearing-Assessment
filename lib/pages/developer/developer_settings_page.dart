@@ -163,7 +163,6 @@ class _DeveloperScreenState extends State<DeveloperScreen> {
     ClinicalPalette clinical,
   ) {
     final isSimActive = DeveloperSettings.simulation.value;
-    final showFs = DeveloperSettings.showFs.value;
     final activeLimit = _formatLimit(DeveloperSettings.noiseLimit.value);
 
     return Container(
@@ -251,7 +250,8 @@ class _DeveloperScreenState extends State<DeveloperScreen> {
   ) {
     final draft = _calibrationDraft;
     final count = draft?.readings.length ?? 0;
-    final isComplete = draft != null && count >= CalibrationRun.count;
+    final total = draft?.totalCount ?? CalibrationRun.count;
+    final isComplete = draft != null && count >= total;
 
     final String statusLabel;
     final IconData statusIcon;
@@ -264,15 +264,24 @@ class _DeveloperScreenState extends State<DeveloperScreen> {
       statusBg = scheme.surfaceContainerLow;
       statusFg = scheme.onSurfaceVariant;
     } else if (isComplete) {
-      statusLabel = 'Complete · $count/${CalibrationRun.count}';
+      statusLabel = 'Complete · $count/$total';
       statusIcon = Icons.check_circle_rounded;
       statusBg = clinical.standardModeContainer;
       statusFg = clinical.onStandardModeContainer;
     } else {
-      statusLabel = 'Draft · $count/${CalibrationRun.count}';
-      statusIcon = Icons.pending_actions_rounded;
-      statusBg = clinical.fsModeContainer;
-      statusFg = clinical.onFsModeContainer;
+      final inMasking =
+          draft.includesMasking && CalibrationRun.isMasking(draft.nextIndex);
+      final phase = inMasking ? 'Masking' : 'Pure tone';
+      statusLabel = '$phase · $count/$total';
+      statusIcon = inMasking
+          ? Icons.blur_on_rounded
+          : Icons.graphic_eq_rounded;
+      statusBg = inMasking
+          ? clinical.fsModeContainer
+          : clinical.standardModeContainer;
+      statusFg = inMasking
+          ? clinical.onFsModeContainer
+          : clinical.onStandardModeContainer;
     }
 
     return AccentCard(
@@ -341,7 +350,6 @@ class _DeveloperScreenState extends State<DeveloperScreen> {
     final scheme = theme.colorScheme;
     final clinical =
         theme.extension<ClinicalPalette>() ?? ClinicalPalette.light;
-    final isSimActive = DeveloperSettings.simulation.value;
     final activeLimit = _formatLimit(DeveloperSettings.noiseLimit.value);
 
     return Scaffold(

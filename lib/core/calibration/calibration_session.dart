@@ -89,22 +89,24 @@ class CalibrationSession extends ChangeNotifier {
     _changed();
     try {
       await validateSetup();
-      final file = 'tone_${CalibrationRun.frequency(index)}.wav';
+      final file = CalibrationRun.file(index);
       try {
         await rootBundle.load(AssessmentAssets.bundlePath(file));
       } catch (_) {
         throw const UserMessage(
-          'Tone audio is missing. Update the app and try again.',
+          'Measurement audio is missing. Update the app and try again.',
         );
       }
       if (_closed || !_foreground || request != _request) return;
       final ok = await _audio.run((current) async {
         await _audio.audio.stop();
         if (current()) {
+          // Use the one-shot player for either stimulus. playMask loops and is
+          // reserved for assessment masking, not isolated lab measurements.
           await _audio.audio.playTone(
             file,
             CalibrationRun.volume(index),
-            index < 90 ? -1 : 1,
+            CalibrationRun.ear(index) == 'Left' ? -1 : 1,
             isCurrent: current,
           );
         }
@@ -116,8 +118,7 @@ class CalibrationSession extends ChangeNotifier {
     } catch (e) {
       error = errorMessage(
         e,
-        fallback:
-            'The tone could not play. Reconnect your headphones and try again.',
+        fallback: 'Measurement audio could not play. Reconnect your headphones and try again.',
       );
       _changed();
     }

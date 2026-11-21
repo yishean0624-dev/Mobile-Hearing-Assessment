@@ -30,6 +30,7 @@ class _CalibrationPageState extends State<CalibrationPage>
       'Headphones and connection',
       'Measuring equipment',
       'Audio pack identifier',
+      'Masking audio pack identifier',
     ])
       key: TextEditingController(),
   };
@@ -234,7 +235,7 @@ class _CalibrationPageState extends State<CalibrationPage>
         _played = false;
         _error = null;
       });
-      if (_index < CalibrationRun.count && _index != 90) await _play();
+      if (_index < updated.totalCount && _index % 90 != 0) await _play();
     } catch (e) {
       if (mounted) {
         setState(
@@ -508,60 +509,7 @@ class _CalibrationPageState extends State<CalibrationPage>
         ),
       ),
       const SizedBox(height: 18),
-      Container(
-        padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(
-          color: clinical.standardModeContainer.withValues(alpha: 0.55),
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(
-            color: clinical.standardMode.withValues(alpha: 0.25),
-          ),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Icon(
-                  Icons.checklist_rounded,
-                  size: 19,
-                  color: clinical.onStandardModeContainer,
-                ),
-                const SizedBox(width: 8),
-                Text(
-                  'Before You Begin',
-                  style: theme.textTheme.labelLarge?.copyWith(
-                    color: clinical.onStandardModeContainer,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 6),
-            Text(
-              'Fit the left earphone to the simulator first. Set the phone media volume before starting; it will be recorded.',
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: clinical.onStandardModeContainer,
-                height: 1.4,
-              ),
-            ),
-            const SizedBox(height: 12),
-            const Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                MetaTag(icon: Icons.grid_view_rounded, label: '180 readings'),
-                MetaTag(icon: Icons.schedule_rounded, label: 'Est. 30–60+ min'),
-                MetaTag(icon: Icons.graphic_eq_rounded, label: '250–8000 Hz'),
-                MetaTag(
-                  icon: Icons.compare_arrows_rounded,
-                  label: 'Left → Right',
-                ),
-              ],
-            ),
-          ],
-        ),
-      ),
+      const CalibrationOverviewCard(),
       const SizedBox(height: 20),
       GradientActionButton(
         enabled: !_busy,
@@ -580,8 +528,15 @@ class _CalibrationPageState extends State<CalibrationPage>
     ClinicalPalette clinical,
     bool complete,
   ) {
-    final isLeft = _index < 90;
-    final earAccent = isLeft ? clinical.standardMode : clinical.fsMode;
+    final isLeft = CalibrationRun.ear(_index) == 'Left';
+    final isMasking = CalibrationRun.isMasking(_index);
+    final phaseAccent = isMasking ? clinical.fsMode : clinical.standardMode;
+    final phaseContainer = isMasking
+        ? clinical.fsModeContainer
+        : clinical.standardModeContainer;
+    final onPhaseContainer = isMasking
+        ? clinical.onFsModeContainer
+        : clinical.onStandardModeContainer;
     final earContainer = isLeft
         ? clinical.standardModeContainer
         : clinical.fsModeContainer;
@@ -589,25 +544,30 @@ class _CalibrationPageState extends State<CalibrationPage>
         ? clinical.onStandardModeContainer
         : clinical.onFsModeContainer;
     final isEditingExisting = !complete && _run!.readings.containsKey(_index);
-    final showRightSwitchHint = !complete && _index == 90 && !_played;
+    final showSwitchHint =
+        !complete && _index > 0 && _index % 90 == 0 && !_played;
+    final phaseStep = (_index % 180) + 1;
+    final testBadgeLabel = _run!.includesMasking
+        ? (isMasking ? 'Test 2 of 2 · Masking' : 'Test 1 of 2 · Pure tone')
+        : 'Pure tone';
 
     return [
-      CalibrationProgressCard(run: _run!),
+      CalibrationProgressCard(run: _run!, currentIndex: _index),
       const SizedBox(height: 20),
       if (!complete) ...[
         DeveloperSectionHeader(
-          title: 'Active Measurement',
-          accentColor: earAccent,
+          title: CalibrationRun.stimulus(_index),
+          accentColor: phaseAccent,
         ),
         const SizedBox(height: 10),
         AccentCard(
-          accentGradient: isLeft
-              ? clinical.brandGradient
-              : LinearGradient(
+          accentGradient: isMasking
+              ? LinearGradient(
                   begin: Alignment.topCenter,
                   end: Alignment.bottomCenter,
                   colors: [clinical.fsMode, clinical.standardMode],
-                ),
+                )
+              : clinical.brandGradient,
           padding: const EdgeInsets.all(18),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -618,13 +578,23 @@ class _CalibrationPageState extends State<CalibrationPage>
                 crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
                   StatusTag(
+                    label: testBadgeLabel,
+                    icon: isMasking
+                        ? Icons.blur_on_rounded
+                        : Icons.graphic_eq_rounded,
+                    bg: phaseContainer,
+                    fg: onPhaseContainer,
+                  ),
+                  StatusTag(
                     label: isLeft ? 'Left Ear' : 'Right Ear',
                     icon: Icons.hearing_rounded,
                     bg: earContainer,
                     fg: onEarContainer,
                   ),
                   StatusTag(
-                    label: 'Step ${_index + 1} / ${CalibrationRun.count}',
+                    label: _run!.includesMasking
+                        ? 'Point $phaseStep / 180'
+                        : 'Step ${_index + 1} / ${_run!.totalCount}',
                     bg: scheme.surfaceContainerLow,
                     fg: scheme.onSurfaceVariant,
                   ),
@@ -649,81 +619,59 @@ class _CalibrationPageState extends State<CalibrationPage>
               const SizedBox(height: 12),
               CalibrationVolumeLevelBar(
                 stepIndex: _index,
-                accentColor: earAccent,
+                accentColor: phaseAccent,
               ),
-              if (showRightSwitchHint) ...[
+              if (showSwitchHint) ...[
                 const SizedBox(height: 12),
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 12,
-                    vertical: 10,
-                  ),
-                  decoration: BoxDecoration(
-                    color: clinical.fsModeContainer,
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(
-                      color: clinical.fsMode.withValues(alpha: 0.35),
-                    ),
-                  ),
-                  child: Row(
-                    children: [
-                      Icon(
-                        Icons.swap_horiz_rounded,
-                        size: 20,
-                        color: clinical.onFsModeContainer,
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: Text(
-                          'Left ear complete. Fit the right earphone to the simulator, then press Play.',
-                          style: theme.textTheme.bodySmall?.copyWith(
-                            color: clinical.onFsModeContainer,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
+                CalibrationTransitionCallout(
+                  title: _index == 180
+                      ? 'Next: Test 2 · Masking Noise'
+                      : 'Switch to Right Earphone',
+                  message: _index == 180
+                      ? 'Tone measurements complete. Next: masking noise alone. Fit the left earphone to the simulator, then press Play.'
+                      : 'Left ear complete. Fit the right earphone to the simulator, then press Play.',
+                  icon: _index == 180
+                      ? Icons.blur_on_rounded
+                      : Icons.swap_horiz_rounded,
+                  accentColor: phaseAccent,
+                  containerColor: phaseContainer,
+                  onContainerColor: onPhaseContainer,
                 ),
               ],
               const SizedBox(height: 14),
-              Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      'Fit the indicated earphone to the simulator. Each tone plays once to the end of its file. Press Retry to hear it again, or Stop to end it early.',
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: scheme.onSurfaceVariant,
-                        height: 1.4,
-                      ),
-                    ),
-                  ),
-                ],
+              Text(
+                'Fit the indicated earphone to the simulator and measure the displayed audio alone. Each file plays once to the end.',
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: scheme.onSurfaceVariant,
+                  height: 1.4,
+                ),
               ),
               const SizedBox(height: 12),
               Row(
                 children: [
-                  StatusTag(
-                    label: _playing
-                        ? 'Playing tone…'
-                        : (_played
-                              ? 'Tone played · ready to record'
-                              : 'Press Play before recording'),
-                    icon: _playing
-                        ? Icons.graphic_eq_rounded
-                        : (_played
-                              ? Icons.check_circle_outline_rounded
-                              : Icons.play_circle_outline_rounded),
-                    bg: _playing
-                        ? earContainer
-                        : (_played
-                              ? clinical.standardModeContainer
-                              : scheme.surfaceContainerLow),
-                    fg: _playing
-                        ? onEarContainer
-                        : (_played
-                              ? clinical.onStandardModeContainer
-                              : scheme.onSurfaceVariant),
+                  Flexible(
+                    child: StatusTag(
+                      label: _playing
+                          ? 'Playing ${CalibrationRun.stimulus(_index).toLowerCase()}…'
+                          : (_played
+                                ? 'Audio played · ready to record'
+                                : 'Press Play before recording'),
+                      icon: _playing
+                          ? Icons.graphic_eq_rounded
+                          : (_played
+                                ? Icons.check_circle_outline_rounded
+                                : Icons.play_circle_outline_rounded),
+                      bg: _playing
+                          ? phaseContainer
+                          : (_played
+                                ? clinical.standardModeContainer
+                                : scheme.surfaceContainerLow),
+                      fg: _playing
+                          ? onPhaseContainer
+                          : (_played
+                                ? clinical.onStandardModeContainer
+                                : scheme.onSurfaceVariant),
+                    ),
                   ),
                 ],
               ),
@@ -788,7 +736,7 @@ class _CalibrationPageState extends State<CalibrationPage>
                   suffixText: 'dB SPL',
                   errorText: _readingError,
                   errorMaxLines: 3,
-                  prefixIcon: Icon(Icons.speed_rounded, color: earAccent),
+                  prefixIcon: Icon(Icons.speed_rounded, color: phaseAccent),
                 ),
               ),
               const SizedBox(height: 14),
@@ -822,7 +770,7 @@ class _CalibrationPageState extends State<CalibrationPage>
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          'All 180 Readings Recorded',
+                          'All ${_run!.totalCount} Readings Recorded',
                           style: theme.textTheme.titleMedium?.copyWith(
                             fontWeight: FontWeight.w800,
                           ),
@@ -891,7 +839,7 @@ class _CalibrationPageState extends State<CalibrationPage>
     final scheme = theme.colorScheme;
     final clinical =
         theme.extension<ClinicalPalette>() ?? ClinicalPalette.light;
-    final complete = _index >= CalibrationRun.count;
+    final complete = _run != null && _index >= _run!.totalCount;
 
     return Scaffold(
       backgroundColor: scheme.surface,

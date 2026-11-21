@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:mobile_hearing_app/app/theme/app_theme.dart';
 import 'package:mobile_hearing_app/logic/calibration/calibration_run.dart';
+import 'package:mobile_hearing_app/widgets/developer/developer_settings_widgets.dart';
 import 'package:mobile_hearing_app/widgets/shared/clinical_ui_components.dart';
 
 class CalibrationErrorBanner extends StatelessWidget {
@@ -68,10 +69,273 @@ class CalibrationErrorBanner extends StatelessWidget {
   }
 }
 
+class CalibrationOverviewCard extends StatelessWidget {
+  const CalibrationOverviewCard({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final clinical =
+        theme.extension<ClinicalPalette>() ?? ClinicalPalette.light;
+
+    return AccentCard(
+      accentGradient: clinical.brandGradient,
+      padding: const EdgeInsets.all(18),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              DeveloperIconBadge(
+                icon: Icons.checklist_rounded,
+                iconColor: clinical.standardMode,
+                backgroundColor: clinical.standardModeContainer,
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text(
+                  'Before You Begin',
+                  style: theme.textTheme.titleSmall?.copyWith(
+                    fontWeight: FontWeight.w800,
+                    color: scheme.onSurface,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          const _PrepChecklistRow(
+            number: '1',
+            text: 'Fit the left earphone to the ear simulator first.',
+          ),
+          const SizedBox(height: 8),
+          const _PrepChecklistRow(
+            number: '2',
+            text:
+                'Set the phone media volume now; it will be recorded and kept fixed.',
+          ),
+          Divider(
+            height: 24,
+            color: scheme.outlineVariant.withValues(alpha: 0.6),
+          ),
+          _OverviewTestRow(
+            label: 'Test 1 · Pure Tone',
+            countLabel: '180 readings (L → R)',
+            icon: Icons.graphic_eq_rounded,
+            accentColor: clinical.standardMode,
+            containerColor: clinical.standardModeContainer,
+          ),
+          const SizedBox(height: 8),
+          _OverviewTestRow(
+            label: 'Test 2 · Masking Noise',
+            countLabel: '180 readings (L → R)',
+            icon: Icons.blur_on_rounded,
+            accentColor: clinical.fsMode,
+            containerColor: clinical.fsModeContainer,
+          ),
+          const SizedBox(height: 12),
+          Text(
+            '360 readings total · 250–8000 Hz · Est. 30–60+ min',
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: scheme.onSurfaceVariant,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _PrepChecklistRow extends StatelessWidget {
+  const _PrepChecklistRow({required this.number, required this.text});
+
+  final String number;
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final clinical =
+        theme.extension<ClinicalPalette>() ?? ClinicalPalette.light;
+
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Container(
+          width: 22,
+          height: 22,
+          margin: const EdgeInsets.only(top: 1),
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            color: clinical.standardModeContainer,
+            shape: BoxShape.circle,
+          ),
+          child: Text(
+            number,
+            style: theme.textTheme.labelSmall?.copyWith(
+              color: clinical.onStandardModeContainer,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+        ),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Text(
+            text,
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: scheme.onSurfaceVariant,
+              height: 1.4,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _OverviewTestRow extends StatelessWidget {
+  const _OverviewTestRow({
+    required this.label,
+    required this.countLabel,
+    required this.icon,
+    required this.accentColor,
+    required this.containerColor,
+  });
+
+  final String label;
+  final String countLabel;
+  final IconData icon;
+  final Color accentColor;
+  final Color containerColor;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      decoration: BoxDecoration(
+        color: containerColor.withValues(alpha: 0.45),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: accentColor.withValues(alpha: 0.2)),
+      ),
+      child: Row(
+        children: [
+          Icon(icon, size: 17, color: accentColor),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: 8,
+              runSpacing: 2,
+              children: [
+                Text(
+                  label,
+                  style: theme.textTheme.labelLarge?.copyWith(
+                    fontWeight: FontWeight.w800,
+                    color: scheme.onSurface,
+                  ),
+                ),
+                Text(
+                  countLabel,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: scheme.onSurfaceVariant,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class CalibrationTransitionCallout extends StatelessWidget {
+  const CalibrationTransitionCallout({
+    super.key,
+    required this.title,
+    required this.message,
+    required this.icon,
+    required this.accentColor,
+    required this.containerColor,
+    required this.onContainerColor,
+  });
+
+  final String title;
+  final String message;
+  final IconData icon;
+  final Color accentColor;
+  final Color containerColor;
+  final Color onContainerColor;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: containerColor.withValues(alpha: 0.65),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: accentColor.withValues(alpha: 0.3)),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(
+            width: 34,
+            height: 34,
+            decoration: BoxDecoration(
+              color: accentColor.withValues(alpha: 0.14),
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: Icon(icon, size: 19, color: onContainerColor),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  style: theme.textTheme.labelLarge?.copyWith(
+                    color: onContainerColor,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+                const SizedBox(height: 3),
+                Text(
+                  message,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: onContainerColor,
+                    height: 1.4,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class CalibrationProgressCard extends StatelessWidget {
-  const CalibrationProgressCard({super.key, required this.run});
+  const CalibrationProgressCard({
+    super.key,
+    required this.run,
+    this.currentIndex,
+  });
 
   final CalibrationRun run;
+  final int? currentIndex;
 
   @override
   Widget build(BuildContext context) {
@@ -81,18 +345,35 @@ class CalibrationProgressCard extends StatelessWidget {
         theme.extension<ClinicalPalette>() ?? ClinicalPalette.light;
 
     final savedCount = run.readings.length;
-    final progress = savedCount / CalibrationRun.count;
+    final progress = savedCount / run.totalCount;
     final percent = (progress * 100).round();
-    final isComplete = savedCount >= CalibrationRun.count;
-    final leftCount = run.readings.keys.where((i) => i < 90).length;
-    final rightCount = savedCount - leftCount;
-    final headphones = run.equipment['Headphones and connection']?.trim() ?? '';
-    final phone = run.equipment['Phone model']?.trim() ?? '';
+    final isComplete = savedCount >= run.totalCount;
+    final activeIndex = currentIndex ?? run.nextIndex;
+    final inMasking =
+        run.includesMasking &&
+        activeIndex < run.totalCount &&
+        CalibrationRun.isMasking(activeIndex);
+
+    final toneLeft = run.readings.keys
+        .where((i) => !CalibrationRun.isMasking(i) && CalibrationRun.ear(i) == 'Left')
+        .length;
+    final toneRight = run.readings.keys
+        .where((i) => !CalibrationRun.isMasking(i) && CalibrationRun.ear(i) == 'Right')
+        .length;
+    final toneCount = toneLeft + toneRight;
+
+    final maskLeft = run.readings.keys
+        .where((i) => CalibrationRun.isMasking(i) && CalibrationRun.ear(i) == 'Left')
+        .length;
+    final maskRight = run.readings.keys
+        .where((i) => CalibrationRun.isMasking(i) && CalibrationRun.ear(i) == 'Right')
+        .length;
+    final maskCount = maskLeft + maskRight;
 
     return AccentCard(
       padding: const EdgeInsets.all(18),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Row(
             children: [
@@ -109,7 +390,7 @@ class CalibrationProgressCard extends StatelessWidget {
                     ),
                     const SizedBox(height: 2),
                     Text(
-                      '$savedCount / ${CalibrationRun.count} readings saved · Volume ${(run.mediaVolume * 100).round()}%',
+                      '$savedCount / ${run.totalCount} readings saved · Volume ${(run.mediaVolume * 100).round()}%',
                       style: theme.textTheme.bodySmall?.copyWith(
                         color: scheme.onSurfaceVariant,
                       ),
@@ -125,10 +406,14 @@ class CalibrationProgressCard extends StatelessWidget {
                     : Icons.donut_large_rounded,
                 bg: isComplete
                     ? clinical.standardModeContainer
-                    : clinical.fsModeContainer,
+                    : (inMasking
+                          ? clinical.fsModeContainer
+                          : clinical.standardModeContainer),
                 fg: isComplete
                     ? clinical.onStandardModeContainer
-                    : clinical.onFsModeContainer,
+                    : (inMasking
+                          ? clinical.onFsModeContainer
+                          : clinical.onStandardModeContainer),
               ),
             ],
           ),
@@ -140,24 +425,266 @@ class CalibrationProgressCard extends StatelessWidget {
               minHeight: 8,
               backgroundColor: scheme.surfaceContainerHigh,
               valueColor: AlwaysStoppedAnimation<Color>(
-                isComplete ? clinical.standardMode : scheme.primary,
+                isComplete
+                    ? clinical.standardMode
+                    : (inMasking ? clinical.fsMode : clinical.standardMode),
               ),
             ),
           ),
-          const SizedBox(height: 12),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
+          const SizedBox(height: 14),
+          if (run.includesMasking) ...[
+            _PhaseProgressRow(
+              title: 'Test 1 · Pure Tone',
+              icon: Icons.graphic_eq_rounded,
+              count: toneCount,
+              total: 180,
+              earBreakdown: 'Left $toneLeft/90 · Right $toneRight/90',
+              isActive: !isComplete && !inMasking,
+              isDone: toneCount >= 180,
+              accentColor: clinical.standardMode,
+              containerColor: clinical.standardModeContainer,
+              onContainerColor: clinical.onStandardModeContainer,
+            ),
+            const SizedBox(height: 8),
+            _PhaseProgressRow(
+              title: 'Test 2 · Masking Noise',
+              icon: Icons.blur_on_rounded,
+              count: maskCount,
+              total: 180,
+              earBreakdown: 'Left $maskLeft/90 · Right $maskRight/90',
+              isActive: !isComplete && inMasking,
+              isDone: maskCount >= 180,
+              accentColor: clinical.fsMode,
+              containerColor: clinical.fsModeContainer,
+              onContainerColor: clinical.onFsModeContainer,
+            ),
+          ] else
+            Row(
+              children: [
+                Expanded(
+                  child: _EarSummaryTile(
+                    label: 'Left Ear',
+                    count: toneLeft,
+                    total: 90,
+                    isActive: !isComplete && CalibrationRun.ear(activeIndex) == 'Left',
+                    accentColor: clinical.standardMode,
+                    containerColor: clinical.standardModeContainer,
+                    onContainerColor: clinical.onStandardModeContainer,
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: _EarSummaryTile(
+                    label: 'Right Ear',
+                    count: toneRight,
+                    total: 90,
+                    isActive: !isComplete && CalibrationRun.ear(activeIndex) == 'Right',
+                    accentColor: clinical.fsMode,
+                    containerColor: clinical.fsModeContainer,
+                    onContainerColor: clinical.onFsModeContainer,
+                  ),
+                ),
+              ],
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _PhaseProgressRow extends StatelessWidget {
+  const _PhaseProgressRow({
+    required this.title,
+    required this.icon,
+    required this.count,
+    required this.total,
+    required this.earBreakdown,
+    required this.isActive,
+    required this.isDone,
+    required this.accentColor,
+    required this.containerColor,
+    required this.onContainerColor,
+  });
+
+  final String title;
+  final IconData icon;
+  final int count;
+  final int total;
+  final String earBreakdown;
+  final bool isActive;
+  final bool isDone;
+  final Color accentColor;
+  final Color containerColor;
+  final Color onContainerColor;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final stateLabel = isActive
+        ? 'Current'
+        : isDone
+        ? 'Done'
+        : 'Up next';
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      decoration: BoxDecoration(
+        color: isActive
+            ? containerColor.withValues(alpha: 0.52)
+            : scheme.surfaceContainerLow,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(
+          color: isActive
+              ? accentColor.withValues(alpha: 0.7)
+              : scheme.outlineVariant.withValues(alpha: 0.55),
+          width: isActive ? 1.5 : 1,
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
             children: [
-              MetaTag(
-                icon: Icons.hearing_rounded,
-                label: 'Left $leftCount/90',
+              Icon(
+                icon,
+                size: 16,
+                color: isActive ? accentColor : scheme.onSurfaceVariant,
               ),
-              MetaTag(
-                icon: Icons.hearing_rounded,
-                label: 'Right $rightCount/90',
+              const SizedBox(width: 7),
+              Expanded(
+                child: Text(
+                  title,
+                  style: theme.textTheme.labelLarge?.copyWith(
+                    fontWeight: FontWeight.w800,
+                    color: scheme.onSurface,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                decoration: BoxDecoration(
+                  color: isActive
+                      ? accentColor
+                      : isDone
+                      ? containerColor
+                      : scheme.surfaceContainerHighest,
+                  borderRadius: BorderRadius.circular(999),
+                ),
+                child: Text(
+                  stateLabel,
+                  style: theme.textTheme.labelSmall?.copyWith(
+                    fontSize: 10.5,
+                    fontWeight: FontWeight.w700,
+                    color: isActive
+                        ? Colors.white
+                        : isDone
+                        ? onContainerColor
+                        : scheme.onSurfaceVariant,
+                  ),
+                ),
               ),
             ],
+          ),
+          const SizedBox(height: 8),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(4),
+            child: LinearProgressIndicator(
+              value: count / total,
+              minHeight: 5,
+              backgroundColor: scheme.surfaceContainerHighest,
+              valueColor: AlwaysStoppedAnimation<Color>(accentColor),
+            ),
+          ),
+          const SizedBox(height: 6),
+          Row(
+            children: [
+              Text(
+                '$count/$total',
+                style: theme.textTheme.labelSmall?.copyWith(
+                  fontWeight: FontWeight.w800,
+                  color: isActive ? onContainerColor : scheme.onSurface,
+                ),
+              ),
+              const Spacer(),
+              Text(
+                earBreakdown,
+                style: theme.textTheme.labelSmall?.copyWith(
+                  color: scheme.onSurfaceVariant,
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _EarSummaryTile extends StatelessWidget {
+  const _EarSummaryTile({
+    required this.label,
+    required this.count,
+    required this.total,
+    required this.isActive,
+    required this.accentColor,
+    required this.containerColor,
+    required this.onContainerColor,
+  });
+
+  final String label;
+  final int count;
+  final int total;
+  final bool isActive;
+  final Color accentColor;
+  final Color containerColor;
+  final Color onContainerColor;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      decoration: BoxDecoration(
+        color: isActive
+            ? containerColor.withValues(alpha: 0.5)
+            : scheme.surfaceContainerLow,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(
+          color: isActive
+              ? accentColor.withValues(alpha: 0.65)
+              : scheme.outlineVariant.withValues(alpha: 0.55),
+          width: isActive ? 1.5 : 1,
+        ),
+      ),
+      child: Row(
+        children: [
+          Icon(
+            Icons.hearing_rounded,
+            size: 16,
+            color: isActive ? accentColor : scheme.onSurfaceVariant,
+          ),
+          const SizedBox(width: 6),
+          Expanded(
+            child: Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: theme.textTheme.labelMedium?.copyWith(
+                fontWeight: FontWeight.w700,
+                color: isActive ? onContainerColor : scheme.onSurface,
+              ),
+            ),
+          ),
+          Text(
+            '$count/$total',
+            style: theme.textTheme.labelMedium?.copyWith(
+              fontWeight: FontWeight.w800,
+              color: isActive ? onContainerColor : scheme.onSurfaceVariant,
+            ),
           ),
         ],
       ),
@@ -242,6 +769,8 @@ class CalibrationVolumeLevelBar extends StatelessWidget {
 
 enum _EarFilter { all, left, right }
 
+enum _TestFilter { all, tone, masking }
+
 class CalibrationReadingsSheet extends StatefulWidget {
   const CalibrationReadingsSheet({
     super.key,
@@ -258,7 +787,8 @@ class CalibrationReadingsSheet extends StatefulWidget {
 }
 
 class _CalibrationReadingsSheetState extends State<CalibrationReadingsSheet> {
-  _EarFilter _filter = _EarFilter.all;
+  _EarFilter _earFilter = _EarFilter.all;
+  _TestFilter _testFilter = _TestFilter.all;
 
   @override
   Widget build(BuildContext context) {
@@ -268,11 +798,18 @@ class _CalibrationReadingsSheetState extends State<CalibrationReadingsSheet> {
         theme.extension<ClinicalPalette>() ?? ClinicalPalette.light;
 
     final allKeys = widget.run.readings.keys.toList()..sort();
-    final filteredKeys = allKeys.where((i) {
-      return switch (_filter) {
+    final testFilteredKeys = allKeys.where((i) {
+      return switch (_testFilter) {
+        _TestFilter.all => true,
+        _TestFilter.tone => !CalibrationRun.isMasking(i),
+        _TestFilter.masking => CalibrationRun.isMasking(i),
+      };
+    }).toList();
+    final filteredKeys = testFilteredKeys.where((i) {
+      return switch (_earFilter) {
         _EarFilter.all => true,
-        _EarFilter.left => i < 90,
-        _EarFilter.right => i >= 90,
+        _EarFilter.left => CalibrationRun.ear(i) == 'Left',
+        _EarFilter.right => CalibrationRun.ear(i) == 'Right',
       };
     }).toList();
 
@@ -324,37 +861,71 @@ class _CalibrationReadingsSheetState extends State<CalibrationReadingsSheet> {
                 ],
               ),
             ),
-            if (allKeys.isNotEmpty)
+            if (allKeys.isNotEmpty) ...[
+              if (widget.run.includesMasking)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 4, 20, 8),
+                  child: Wrap(
+                    spacing: 8,
+                    runSpacing: 6,
+                    children: [
+                      ChoiceChip(
+                        label: Text('All tests (${allKeys.length})'),
+                        selected: _testFilter == _TestFilter.all,
+                        onSelected: (_) =>
+                            setState(() => _testFilter = _TestFilter.all),
+                      ),
+                      ChoiceChip(
+                        label: Text(
+                          'Pure tone (${allKeys.where((i) => !CalibrationRun.isMasking(i)).length})',
+                        ),
+                        selected: _testFilter == _TestFilter.tone,
+                        onSelected: (_) =>
+                            setState(() => _testFilter = _TestFilter.tone),
+                      ),
+                      ChoiceChip(
+                        label: Text(
+                          'Masking (${allKeys.where(CalibrationRun.isMasking).length})',
+                        ),
+                        selected: _testFilter == _TestFilter.masking,
+                        onSelected: (_) =>
+                            setState(() => _testFilter = _TestFilter.masking),
+                      ),
+                    ],
+                  ),
+                ),
               Padding(
-                padding: const EdgeInsets.fromLTRB(20, 4, 20, 12),
+                padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
                 child: Wrap(
                   spacing: 8,
+                  runSpacing: 6,
                   children: [
                     ChoiceChip(
-                      label: Text('All (${allKeys.length})'),
-                      selected: _filter == _EarFilter.all,
+                      label: Text('All ears (${testFilteredKeys.length})'),
+                      selected: _earFilter == _EarFilter.all,
                       onSelected: (_) =>
-                          setState(() => _filter = _EarFilter.all),
+                          setState(() => _earFilter = _EarFilter.all),
                     ),
                     ChoiceChip(
                       label: Text(
-                        'Left (${allKeys.where((i) => i < 90).length})',
+                        'Left (${testFilteredKeys.where((i) => CalibrationRun.ear(i) == 'Left').length})',
                       ),
-                      selected: _filter == _EarFilter.left,
+                      selected: _earFilter == _EarFilter.left,
                       onSelected: (_) =>
-                          setState(() => _filter = _EarFilter.left),
+                          setState(() => _earFilter = _EarFilter.left),
                     ),
                     ChoiceChip(
                       label: Text(
-                        'Right (${allKeys.where((i) => i >= 90).length})',
+                        'Right (${testFilteredKeys.where((i) => CalibrationRun.ear(i) == 'Right').length})',
                       ),
-                      selected: _filter == _EarFilter.right,
+                      selected: _earFilter == _EarFilter.right,
                       onSelected: (_) =>
-                          setState(() => _filter = _EarFilter.right),
+                          setState(() => _earFilter = _EarFilter.right),
                     ),
                   ],
                 ),
               ),
+            ],
             Expanded(
               child: filteredKeys.isEmpty
                   ? Center(
@@ -372,7 +943,7 @@ class _CalibrationReadingsSheetState extends State<CalibrationReadingsSheet> {
                             Text(
                               allKeys.isEmpty
                                   ? 'No readings saved yet.'
-                                  : 'No readings saved for this ear yet.',
+                                  : 'No readings match the selected filters.',
                               style: theme.textTheme.bodyMedium?.copyWith(
                                 color: scheme.onSurfaceVariant,
                               ),
@@ -387,14 +958,15 @@ class _CalibrationReadingsSheetState extends State<CalibrationReadingsSheet> {
                       separatorBuilder: (_, _) => const SizedBox(height: 8),
                       itemBuilder: (context, pos) {
                         final i = filteredKeys[pos];
-                        final isLeft = i < 90;
+                        final isLeft = CalibrationRun.ear(i) == 'Left';
+                        final isMasking = CalibrationRun.isMasking(i);
                         final isCurrent = i == widget.currentIndex;
-                        final earBg = isLeft
-                            ? clinical.standardModeContainer
-                            : clinical.fsModeContainer;
-                        final earFg = isLeft
-                            ? clinical.onStandardModeContainer
-                            : clinical.onFsModeContainer;
+                        final phaseBg = isMasking
+                            ? clinical.fsModeContainer
+                            : clinical.standardModeContainer;
+                        final phaseFg = isMasking
+                            ? clinical.onFsModeContainer
+                            : clinical.onStandardModeContainer;
                         final reading = widget.run.readings[i]!;
 
                         return InkWell(
@@ -407,12 +979,12 @@ class _CalibrationReadingsSheetState extends State<CalibrationReadingsSheet> {
                             ),
                             decoration: BoxDecoration(
                               color: isCurrent
-                                  ? earBg.withValues(alpha: 0.65)
+                                  ? phaseBg.withValues(alpha: 0.65)
                                   : scheme.surfaceContainerLowest,
                               borderRadius: BorderRadius.circular(14),
                               border: Border.all(
                                 color: isCurrent
-                                    ? earFg.withValues(alpha: 0.45)
+                                    ? phaseFg.withValues(alpha: 0.45)
                                     : scheme.outlineVariant.withValues(
                                         alpha: 0.65,
                                       ),
@@ -425,13 +997,13 @@ class _CalibrationReadingsSheetState extends State<CalibrationReadingsSheet> {
                                   height: 34,
                                   alignment: Alignment.center,
                                   decoration: BoxDecoration(
-                                    color: earBg,
+                                    color: phaseBg,
                                     borderRadius: BorderRadius.circular(10),
                                   ),
                                   child: Text(
                                     isLeft ? 'L' : 'R',
                                     style: theme.textTheme.labelLarge?.copyWith(
-                                      color: earFg,
+                                      color: phaseFg,
                                       fontWeight: FontWeight.w800,
                                     ),
                                   ),
@@ -443,7 +1015,7 @@ class _CalibrationReadingsSheetState extends State<CalibrationReadingsSheet> {
                                         CrossAxisAlignment.start,
                                     children: [
                                       Text(
-                                        '${CalibrationRun.ear(i)} · ${CalibrationRun.frequency(i)} Hz · ${CalibrationRun.volume(i).toStringAsFixed(2)}',
+                                        '${CalibrationRun.stimulus(i)} · ${CalibrationRun.ear(i)} · ${CalibrationRun.frequency(i)} Hz · ${CalibrationRun.volume(i).toStringAsFixed(2)}',
                                         style: theme.textTheme.titleSmall
                                             ?.copyWith(
                                               fontWeight: FontWeight.w700,
@@ -451,7 +1023,7 @@ class _CalibrationReadingsSheetState extends State<CalibrationReadingsSheet> {
                                       ),
                                       const SizedBox(height: 2),
                                       Text(
-                                        'Step ${i + 1} of ${CalibrationRun.count}',
+                                        'Step ${i + 1} of ${widget.run.totalCount}',
                                         style: theme.textTheme.bodySmall
                                             ?.copyWith(
                                               color: scheme.onSurfaceVariant,
@@ -465,7 +1037,9 @@ class _CalibrationReadingsSheetState extends State<CalibrationReadingsSheet> {
                                   '$reading dB SPL',
                                   style: theme.textTheme.titleSmall?.copyWith(
                                     fontWeight: FontWeight.w800,
-                                    color: scheme.primary,
+                                    color: isMasking
+                                        ? clinical.fsMode
+                                        : scheme.primary,
                                   ),
                                 ),
                               ],
