@@ -501,12 +501,6 @@ class _HeadphoneSetupPageState extends State<HeadphoneSetupPage>
                                   ],
                                 ),
                               ),
-                              if (_played)
-                                StatusTag(
-                                  label: 'Tested',
-                                  bg: clinical.standardModeContainer,
-                                  fg: clinical.onStandardModeContainer,
-                                ),
                             ],
                           ),
                           const SizedBox(height: 14),
