@@ -25,7 +25,8 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('--replace', action='store_true')
     options = parser.parse_args()
-    assets = Path(__file__).resolve().parents[2] / 'assets' / 'audio' / 'tones'
+    assets = (Path(__file__).resolve().parents[2] / 'assets' / 'audio' /
+              'standard_audiometry' / 'frequency')
     assets.mkdir(parents=True, exist_ok=True)
     targets = [assets / f'tone_{frequency}.wav' for frequency in FREQUENCIES]
     if not options.replace and any(path.exists() for path in targets):
