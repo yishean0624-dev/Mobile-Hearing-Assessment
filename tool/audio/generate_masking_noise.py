@@ -24,13 +24,38 @@ import wave
 
 FREQUENCIES = (250, 500, 1000, 1500, 2000, 3000, 4000, 6000, 8000)
 SAMPLE_RATE = 48000
-FRAMES = 262144
+DURATION_SECONDS = 3
+FRAMES = SAMPLE_RATE * DURATION_SECONDS
 PEAK = 10 ** (-12 / 20)
 
 
 def fft(values, inverse=False):
-    """In-place radix-two FFT, with normalization on inverse only."""
+    """In-place mixed-radix FFT; inverse normalization preserves amplitude.
+
+    Three seconds at 48 kHz is 144000 samples (factors 2, 3 and 5).
+    Use radix 3/5 decomposition before the existing radix-two fast path so the
+    generated noise remains exactly periodic rather than truncating a period.
+    """
     n = len(values)
+    if n == 0:
+        raise ValueError('FFT requires at least one sample')
+    if n & (n - 1):
+        radix = next((factor for factor in (3, 5) if n % factor == 0), None)
+        if radix is None:
+            raise ValueError('FFT length must contain only factors 2, 3 and 5')
+        parts = [values[offset::radix] for offset in range(radix)]
+        for part in parts:
+            fft(part, inverse=inverse)
+        sign = 2j if inverse else -2j
+        for k in range(n):
+            step = cmath.exp(sign * math.pi * k / n)
+            phase = 1 + 0j
+            value = 0j
+            for part in parts:
+                value += part[k % (n // radix)] * phase
+                phase *= step
+            values[k] = value / radix if inverse else value
+        return
     j = 0
     for i in range(1, n):
         bit = n >> 1
@@ -98,9 +123,10 @@ def main():
         print(f'{path.name}: {digest}')
     (folder / 'manifest.json').write_text(json.dumps(dict(
         status='uncalibrated research stimuli', sample_rate=SAMPLE_RATE,
-        frames=FRAMES, channels=1, pcm_bits=16, peak_dbfs=-12,
+        frames=FRAMES, duration_seconds=DURATION_SECONDS,
+        channels=1, pcm_bits=16, peak_dbfs=-12,
         bandwidth_octaves=1 / 3, seed_base=20261121,
-        generation='Gaussian Fourier bins; periodic inverse FFT', files=records),
+        generation='Gaussian Fourier bins; periodic mixed-radix inverse FFT', files=records),
         indent=2) + '\n', encoding='utf-8')
 
 

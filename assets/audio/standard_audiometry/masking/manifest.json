@@ -1,85 +1,86 @@
 {
   "status": "uncalibrated research stimuli",
   "sample_rate": 48000,
-  "frames": 262144,
+  "frames": 144000,
+  "duration_seconds": 3,
   "channels": 1,
   "pcm_bits": 16,
   "peak_dbfs": -12,
   "bandwidth_octaves": 0.3333333333333333,
   "seed_base": 20261121,
-  "generation": "Gaussian Fourier bins; periodic inverse FFT",
+  "generation": "Gaussian Fourier bins; periodic mixed-radix inverse FFT",
   "files": [
     {
       "file": "noise_250_nb.wav",
       "center_hz": 250,
       "lower_hz": 222.72467953508482,
       "upper_hz": 280.6155120773433,
-      "rms_dbfs": -24.03069700800137,
-      "sha256": "c3b6b353f543b09cc4bb4726b3bfdb76bea30b49548c0f4d5e2c6a4d6ba1a562"
+      "rms_dbfs": -22.897661656524633,
+      "sha256": "5c464a52d40723793cc16d72455f5c2e60252a909b2536588444e62d60f45321"
     },
     {
       "file": "noise_500_nb.wav",
       "center_hz": 500,
       "lower_hz": 445.44935907016963,
       "upper_hz": 561.2310241546866,
-      "rms_dbfs": -23.699363432856618,
-      "sha256": "8fcba33a52452f836d9ef13ff23ba46d7882e90ef2e0d36b0ca10f03ce0455b6"
+      "rms_dbfs": -23.582911838069563,
+      "sha256": "2fd70a4553836c79b0e0fbba7a8c4d7b8dd723c6b9e20719cb8453ccc7c9d17d"
     },
     {
       "file": "noise_1000_nb.wav",
       "center_hz": 1000,
       "lower_hz": 890.8987181403393,
       "upper_hz": 1122.4620483093731,
-      "rms_dbfs": -24.062003356072697,
-      "sha256": "49f7909ad85422265d8d8e63850f3a269a7cb866a00a3f562fc7a4ebc7624f89"
+      "rms_dbfs": -24.439998775313914,
+      "sha256": "a8e1cb3a6f3241537d00d3805052720fbc851a34ed1e99b885aafb9e7eb3b44b"
     },
     {
       "file": "noise_1500_nb.wav",
       "center_hz": 1500,
       "lower_hz": 1336.348077210509,
       "upper_hz": 1683.6930724640595,
-      "rms_dbfs": -24.508656450727816,
-      "sha256": "8a8efdba3708b35a836b0298075e917999c08b2c32025b05ed9d21ef9562286e"
+      "rms_dbfs": -23.39188515354723,
+      "sha256": "5c05de3b4894ce29754b6a079767e1626d371c3818f872247cae44b3b5b4548c"
     },
     {
       "file": "noise_2000_nb.wav",
       "center_hz": 2000,
       "lower_hz": 1781.7974362806785,
       "upper_hz": 2244.9240966187463,
-      "rms_dbfs": -25.210773777162633,
-      "sha256": "a9cc8e7ec50c023710080e179034eb81a9e312bb403194df5dc23d23b27b7fcd"
+      "rms_dbfs": -23.798183286904553,
+      "sha256": "25814b7853855bce8d7a960f3bd1b639648835e8b5298e81807f3344321a61dd"
     },
     {
       "file": "noise_3000_nb.wav",
       "center_hz": 3000,
       "lower_hz": 2672.696154421018,
       "upper_hz": 3367.386144928119,
-      "rms_dbfs": -25.091957755016523,
-      "sha256": "4b9d7c0dd61da2bc93c955be6928137b6f93a02bbd2f4e65f288e622e04041c4"
+      "rms_dbfs": -23.746233783843994,
+      "sha256": "51c417fe2f30de0f0d765a7eaa2b05739cb0ffe41117bcda0853c2d78d5b6f60"
     },
     {
       "file": "noise_4000_nb.wav",
       "center_hz": 4000,
       "lower_hz": 3563.594872561357,
       "upper_hz": 4489.8481932374925,
-      "rms_dbfs": -25.438113579813297,
-      "sha256": "4c0f6c5291271bea70dc7d2702858495ce4bc3bb94c1794fe8d4377c422e1d5b"
+      "rms_dbfs": -24.425736418661433,
+      "sha256": "9ffeaa6dcefbe2f7321f4fcce749b3e45294c9977a9f9ee9628c497e9e170dc9"
     },
     {
       "file": "noise_6000_nb.wav",
       "center_hz": 6000,
       "lower_hz": 5345.392308842036,
       "upper_hz": 6734.772289856238,
-      "rms_dbfs": -24.409943808570695,
-      "sha256": "f737c9ee49068e1574f2ff29db69e6b538c64d5ba217d40dfead2ff4ad7efea9"
+      "rms_dbfs": -24.102678348123014,
+      "sha256": "5c69974205296380d0a62de4cd18ec3a3a384ffea78b11c1b5fc3c9fdf12766f"
     },
     {
       "file": "noise_8000_nb.wav",
       "center_hz": 8000,
       "lower_hz": 7127.189745122714,
       "upper_hz": 8979.696386474985,
-      "rms_dbfs": -25.871830216980335,
-      "sha256": "05b81c9fbe89f410ffc21610e8ca20e3c849a0e74339a30364bb35f3219cbd8a"
+      "rms_dbfs": -24.352885688668554,
+      "sha256": "10cad93483614ac8cc42cd1e7202d46b2a70ce99c8fdbe192b77a4bdf82158b2"
     }
   ]
 }
