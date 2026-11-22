@@ -3,7 +3,7 @@ import 'package:mobile_hearing_app/app/theme/app_theme.dart';
 import 'package:mobile_hearing_app/data/calibration/calibration_storage.dart';
 import 'package:mobile_hearing_app/logic/calibration/calibration_run.dart';
 import 'package:mobile_hearing_app/pages/developer/calibration_page.dart';
-import 'package:mobile_hearing_app/services/developer_settings.dart';
+import 'package:mobile_hearing_app/core/developer_settings.dart';
 import 'package:mobile_hearing_app/widgets/developer/developer_settings_widgets.dart';
 import 'package:mobile_hearing_app/widgets/shared/clinical_ui_components.dart';
 

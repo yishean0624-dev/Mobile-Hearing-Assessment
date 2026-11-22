@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:mobile_hearing_app/app/theme/app_theme.dart';
-import 'package:mobile_hearing_app/services/assessment_session.dart';
-import 'package:mobile_hearing_app/services/audio/ambient/ambient_noise_service.dart';
-import 'package:mobile_hearing_app/services/audio/device_audio.dart';
+import 'package:mobile_hearing_app/core/assessment_session.dart';
+import 'package:mobile_hearing_app/core/audio/ambient/ambient_noise_service.dart';
+import 'package:mobile_hearing_app/core/audio/device_audio.dart';
 import 'package:mobile_hearing_app/widgets/setup/ambient_noise_check_panel.dart';
 import 'package:mobile_hearing_app/widgets/shared/clinical_dropdown.dart';
 import 'package:mobile_hearing_app/widgets/shared/clinical_ui_components.dart';

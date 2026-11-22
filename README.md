@@ -5,7 +5,7 @@ includes Standard Pure-Tone Audiometry (PTA), a Frequency Selectivity (FS) batte
 local participant records, history and reports. English antiphasic Digits-in-Noise
 (DIN) and combined PTA/DIN assessment are planned.
 
-Approved audio assets are not installed. Permission handling, fresh-reading checks
+Pure tones and narrowband masking files are bundled; FS pulsed tones and notched-noise files are still missing. Permission handling, fresh-reading checks
 and playback cleanup are implemented but still require physical-device verification.
 Calibration and clinical validation have not been demonstrated.
 
@@ -33,9 +33,9 @@ known blockers and verification details are in Notion.
 - `lib/pages/` contains complete screens, with one clearly named file per page.
 - `lib/widgets/` contains smaller UI pieces, meters, and chart painters.
 - `lib/logic/` contains participant models and hearing-test calculations.
-- `lib/data/` contains participant saving/loading code.
-- `lib/services/` holds shared audio, storage, settings and translations.
-- `test/` groups checks under `app`, `features`, and `services`;
+- `lib/data/` handles participant records, calibration drafts, preferences and assessment-history storage.
+- `lib/core/` holds shared audio, device access, sessions, settings, translations and calibration infrastructure.
+- `test/` groups checks under `app`, `features`, `core`, and `calibration`;
   `support` contains simulated audio/microphones used by those checks.
   Run all checks with `flutter test`; these files are development checks,
   not extra tests a participant must complete.

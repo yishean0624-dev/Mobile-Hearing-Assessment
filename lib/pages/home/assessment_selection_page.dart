@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:mobile_hearing_app/app/theme/app_theme.dart';
-import 'package:mobile_hearing_app/services/assessment_session.dart';
-import 'package:mobile_hearing_app/services/developer_settings.dart';
+import 'package:mobile_hearing_app/core/assessment_session.dart';
+import 'package:mobile_hearing_app/core/developer_settings.dart';
 import 'package:mobile_hearing_app/logic/assessment_shared/test_mode.dart';
 import 'package:mobile_hearing_app/pages/assessments/standard_audiometry/standard_audiometry_page.dart';
 import 'package:mobile_hearing_app/widgets/shared/clinical_ui_components.dart';

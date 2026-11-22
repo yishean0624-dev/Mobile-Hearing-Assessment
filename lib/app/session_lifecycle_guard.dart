@@ -2,8 +2,8 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:mobile_hearing_app/pages/setup/session_return_check_page.dart';
-import 'package:mobile_hearing_app/services/assessment_session.dart';
-import 'package:mobile_hearing_app/services/audio/device_audio.dart';
+import 'package:mobile_hearing_app/core/assessment_session.dart';
+import 'package:mobile_hearing_app/core/audio/device_audio.dart';
 
 class SessionLifecycleGuard extends StatefulWidget {
   const SessionLifecycleGuard({

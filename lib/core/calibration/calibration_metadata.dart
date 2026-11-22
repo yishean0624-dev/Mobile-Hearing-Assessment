@@ -3,8 +3,8 @@ import 'dart:convert';
 import 'package:crypto/crypto.dart';
 import 'package:flutter/services.dart';
 import 'package:mobile_hearing_app/logic/calibration/calibration_run.dart';
-import 'package:mobile_hearing_app/services/audio/device_audio.dart';
-import 'package:mobile_hearing_app/services/audio/assessment/assessment_assets.dart';
+import 'package:mobile_hearing_app/core/audio/device_audio.dart';
+import 'package:mobile_hearing_app/core/audio/assessment/assessment_assets.dart';
 
 class CalibrationMetadata {
   static Future<Map<String, String>> detect({AssetBundle? bundle}) async {

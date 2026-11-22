@@ -1,5 +1,5 @@
 import 'package:audioplayers/audioplayers.dart';
-import 'package:mobile_hearing_app/services/audio/assessment/assessment_assets.dart';
+import 'package:mobile_hearing_app/core/audio/assessment/assessment_assets.dart';
 
 abstract class AssessmentAudio {
   Stream<void> get toneCompleted;

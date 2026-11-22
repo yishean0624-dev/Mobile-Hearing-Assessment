@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:mobile_hearing_app/services/assessment_session.dart';
+import 'package:mobile_hearing_app/core/assessment_session.dart';
 import 'package:mobile_hearing_app/core/errors/user_message.dart';
 import 'package:mobile_hearing_app/app/theme/app_theme.dart';
 import 'package:mobile_hearing_app/core/calibration/calibration_export.dart';
@@ -7,8 +7,8 @@ import 'package:mobile_hearing_app/core/calibration/calibration_metadata.dart';
 import 'package:mobile_hearing_app/core/calibration/calibration_session.dart';
 import 'package:mobile_hearing_app/data/calibration/calibration_storage.dart';
 import 'package:mobile_hearing_app/logic/calibration/calibration_run.dart';
-import 'package:mobile_hearing_app/services/audio/device_audio.dart';
-import 'package:mobile_hearing_app/services/audio/assessment/assessment_audio.dart';
+import 'package:mobile_hearing_app/core/audio/device_audio.dart';
+import 'package:mobile_hearing_app/core/audio/assessment/assessment_audio.dart';
 import 'package:mobile_hearing_app/widgets/developer/calibration_widgets.dart';
 import 'package:mobile_hearing_app/widgets/developer/developer_settings_widgets.dart';
 import 'package:mobile_hearing_app/widgets/setup/setup_progress.dart';

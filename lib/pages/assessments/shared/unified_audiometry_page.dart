@@ -1,17 +1,17 @@
 import 'dart:async';
 import 'dart:math';
 
-import 'package:mobile_hearing_app/services/audio/device_audio.dart';
-import 'package:mobile_hearing_app/services/assessment_session.dart';
+import 'package:mobile_hearing_app/core/audio/device_audio.dart';
+import 'package:mobile_hearing_app/core/assessment_session.dart';
 
 import 'package:flutter/material.dart';
 import 'package:mobile_hearing_app/widgets/assessments/audiometry_test_view.dart';
 import 'package:mobile_hearing_app/widgets/assessments/standard_practice.dart';
 import 'package:mobile_hearing_app/app/theme/app_theme.dart';
-import 'package:mobile_hearing_app/services/audio/assessment/assessment_audio.dart';
-import 'package:mobile_hearing_app/services/audio/assessment/assessment_assets.dart';
-import 'package:mobile_hearing_app/services/utils/app_translations.dart';
-import 'package:mobile_hearing_app/services/storage/storage_manager.dart';
+import 'package:mobile_hearing_app/core/audio/assessment/assessment_audio.dart';
+import 'package:mobile_hearing_app/core/audio/assessment/assessment_assets.dart';
+import 'package:mobile_hearing_app/core/utils/app_translations.dart';
+import 'package:mobile_hearing_app/data/storage/storage_manager.dart';
 
 import 'package:mobile_hearing_app/logic/assessment_shared/test_mode.dart';
 import 'package:mobile_hearing_app/logic/assessment_shared/gaussian_process.dart';

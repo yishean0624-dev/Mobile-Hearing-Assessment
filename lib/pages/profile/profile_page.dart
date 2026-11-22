@@ -2,8 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:mobile_hearing_app/app/theme/app_theme.dart';
 import 'package:mobile_hearing_app/logic/participants/participant_profile.dart';
 import 'package:mobile_hearing_app/pages/setup/participant_page.dart';
-import 'package:mobile_hearing_app/services/assessment_session.dart';
-import 'package:mobile_hearing_app/services/storage/storage_manager.dart';
+import 'package:mobile_hearing_app/core/assessment_session.dart';
+import 'package:mobile_hearing_app/data/storage/storage_manager.dart';
 import 'package:mobile_hearing_app/widgets/shared/clinical_ui_components.dart';
 
 class ProfilePage extends StatelessWidget {

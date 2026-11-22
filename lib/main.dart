@@ -1,8 +1,8 @@
 import 'package:flutter/widgets.dart';
 
 import 'package:mobile_hearing_app/app/app.dart';
-import 'package:mobile_hearing_app/services/storage/storage_manager.dart';
-import 'package:mobile_hearing_app/services/developer_settings.dart';
+import 'package:mobile_hearing_app/data/storage/storage_manager.dart';
+import 'package:mobile_hearing_app/core/developer_settings.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();

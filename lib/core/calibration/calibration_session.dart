@@ -5,9 +5,9 @@ import 'package:mobile_hearing_app/core/errors/user_message.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:mobile_hearing_app/logic/calibration/calibration_run.dart';
-import 'package:mobile_hearing_app/services/audio/assessment/assessment_assets.dart';
-import 'package:mobile_hearing_app/services/audio/assessment/assessment_audio.dart';
-import 'package:mobile_hearing_app/services/audio/device_audio.dart';
+import 'package:mobile_hearing_app/core/audio/assessment/assessment_assets.dart';
+import 'package:mobile_hearing_app/core/audio/assessment/assessment_audio.dart';
+import 'package:mobile_hearing_app/core/audio/device_audio.dart';
 
 /// Owns calibration playback, connection checks and playback lifetime.
 /// The page owns navigation and form inputs; this does not change assessment audio.

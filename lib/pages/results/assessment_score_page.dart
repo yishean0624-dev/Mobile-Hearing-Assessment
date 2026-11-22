@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:mobile_hearing_app/app/theme/app_theme.dart';
 import 'package:mobile_hearing_app/pages/results/assessment_report_page.dart';
-import 'package:mobile_hearing_app/services/utils/app_translations.dart';
-import 'package:mobile_hearing_app/services/utils/record_time.dart';
+import 'package:mobile_hearing_app/core/utils/app_translations.dart';
+import 'package:mobile_hearing_app/core/utils/record_time.dart';
 import 'package:mobile_hearing_app/widgets/results/gauge_painter.dart';
 import 'package:mobile_hearing_app/widgets/results/participant_summary.dart';
 import 'package:mobile_hearing_app/widgets/shared/clinical_ui_components.dart';

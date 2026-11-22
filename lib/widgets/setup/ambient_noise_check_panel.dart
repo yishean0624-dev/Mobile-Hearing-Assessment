@@ -2,8 +2,8 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:mobile_hearing_app/app/theme/app_theme.dart';
-import 'package:mobile_hearing_app/services/audio/ambient/ambient_microphone.dart';
-import 'package:mobile_hearing_app/services/audio/ambient/ambient_noise_service.dart';
+import 'package:mobile_hearing_app/core/audio/ambient/ambient_microphone.dart';
+import 'package:mobile_hearing_app/core/audio/ambient/ambient_noise_service.dart';
 import 'package:mobile_hearing_app/widgets/setup/environment_noise_meter.dart';
 import 'package:mobile_hearing_app/widgets/shared/clinical_ui_components.dart';
 import 'package:permission_handler/permission_handler.dart';

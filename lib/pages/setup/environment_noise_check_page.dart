@@ -4,7 +4,7 @@ import 'package:mobile_hearing_app/logic/assessment_shared/test_mode.dart';
 import 'package:mobile_hearing_app/logic/participants/participant_profile.dart';
 import 'package:mobile_hearing_app/pages/assessments/fs_test_battery/fs_test_battery.dart';
 import 'package:mobile_hearing_app/pages/assessments/standard_audiometry/standard_audiometry_page.dart';
-import 'package:mobile_hearing_app/services/audio/ambient/ambient_noise_service.dart';
+import 'package:mobile_hearing_app/core/audio/ambient/ambient_noise_service.dart';
 import 'package:mobile_hearing_app/widgets/setup/ambient_noise_check_panel.dart';
 import 'package:mobile_hearing_app/widgets/setup/setup_progress.dart';
 import 'package:mobile_hearing_app/widgets/shared/clinical_ui_components.dart';

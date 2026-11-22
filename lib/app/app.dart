@@ -1,12 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:mobile_hearing_app/app/session_lifecycle_guard.dart';
 
-import 'package:mobile_hearing_app/services/global_settings.dart';
+import 'package:mobile_hearing_app/core/global_settings.dart';
 
 import 'package:mobile_hearing_app/pages/home/home_page.dart';
 import 'package:mobile_hearing_app/app/theme/app_theme.dart';
 import 'package:mobile_hearing_app/pages/welcome/welcome_page.dart';
-import 'package:mobile_hearing_app/services/assessment_session.dart';
+import 'package:mobile_hearing_app/core/assessment_session.dart';
 
 final _navigatorKey = GlobalKey<NavigatorState>();
 

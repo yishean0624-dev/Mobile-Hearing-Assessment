@@ -5,8 +5,8 @@ import 'package:flutter/services.dart';
 import 'package:noise_meter/noise_meter.dart';
 import 'package:permission_handler/permission_handler.dart';
 
-import 'package:mobile_hearing_app/services/audio/ambient/ambient_microphone.dart';
-import 'package:mobile_hearing_app/services/developer_settings.dart';
+import 'package:mobile_hearing_app/core/audio/ambient/ambient_microphone.dart';
+import 'package:mobile_hearing_app/core/developer_settings.dart';
 
 class AmbientNoiseService {
   AmbientNoiseService({

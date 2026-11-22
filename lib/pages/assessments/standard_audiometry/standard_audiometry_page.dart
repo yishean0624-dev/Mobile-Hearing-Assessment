@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import 'package:mobile_hearing_app/services/audio/assessment/assessment_audio.dart';
+import 'package:mobile_hearing_app/core/audio/assessment/assessment_audio.dart';
 import 'package:mobile_hearing_app/logic/assessment_shared/test_mode.dart';
 import 'package:mobile_hearing_app/logic/participants/participant_profile.dart';
 import 'package:mobile_hearing_app/pages/assessments/shared/unified_audiometry_page.dart';

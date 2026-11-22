@@ -3,8 +3,8 @@ import 'package:mobile_hearing_app/app/theme/app_theme.dart';
 import 'package:mobile_hearing_app/data/participants/participant_repository.dart';
 import 'package:mobile_hearing_app/logic/participants/participant_profile.dart';
 import 'package:mobile_hearing_app/pages/results/assessment_score_page.dart';
-import 'package:mobile_hearing_app/services/storage/storage_manager.dart';
-import 'package:mobile_hearing_app/services/utils/record_time.dart';
+import 'package:mobile_hearing_app/data/storage/storage_manager.dart';
+import 'package:mobile_hearing_app/core/utils/record_time.dart';
 import 'package:mobile_hearing_app/widgets/shared/clinical_ui_components.dart';
 
 class HistoryTab extends StatefulWidget {
