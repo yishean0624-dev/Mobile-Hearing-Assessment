@@ -44,30 +44,11 @@ class CalibrationMetadata {
         ? 'No tone audio pack installed'
         : 'SHA-256 ${sha256.convert(utf8.encode(hashes.join('\n')))}'
               '${missing.isEmpty ? '' : ' (incomplete: missing ${missing.join(', ')} Hz)'}';
-    final maskHashes = <String>[];
-    final missingMasks = <int>[];
-    for (final frequency in CalibrationRun.frequencies) {
-      try {
-        final data = await (bundle ?? rootBundle).load(
-          AssessmentAssets.bundlePath('noise_${frequency}_nb.wav'),
-        );
-        maskHashes.add(
-          '$frequency:${sha256.convert(data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes))}',
-        );
-      } catch (_) {
-        missingMasks.add(frequency);
-      }
-    }
-    final maskingPack = maskHashes.isEmpty
-        ? 'No masking audio pack installed'
-        : 'SHA-256 ${sha256.convert(utf8.encode(maskHashes.join('\n')))}'
-              '${missingMasks.isEmpty ? '' : ' (incomplete: missing ${missingMasks.join(', ')} Hz)'}';
     return {
       'Phone model': phone,
       'Headphones and connection': headphones,
       'Measuring equipment': '',
       'Audio pack identifier': pack,
-      'Masking audio pack identifier': maskingPack,
     };
   }
 }

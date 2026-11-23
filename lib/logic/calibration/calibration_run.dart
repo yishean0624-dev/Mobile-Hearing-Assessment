@@ -20,7 +20,7 @@ class CalibrationRun {
   CalibrationRun({
     required this.equipment,
     required this.mediaVolume,
-    this.includesMasking = true,
+    this.includesMasking = false,
     String? createdAt,
     Map<int, double>? readings,
   }) : createdAt = createdAt ?? DateTime.now().toUtc().toIso8601String(),

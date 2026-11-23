@@ -89,7 +89,12 @@ class CalibrationSession extends ChangeNotifier {
     }
   }
 
-  Future<void> play(int index) async {
+  Future<void> playOutputCheck(int frequency) => play(
+    CalibrationRun.frequencies.indexOf(frequency) * 10 + 9,
+    bothEars: true,
+  );
+
+  Future<void> play(int index, {bool bothEars = false}) async {
     final request = ++_request;
     error = null;
     played = false;
@@ -113,7 +118,7 @@ class CalibrationSession extends ChangeNotifier {
           await _audio.audio.playTone(
             file,
             CalibrationRun.volume(index),
-            CalibrationRun.ear(index) == 'Left' ? -1 : 1,
+            bothEars ? 0 : (CalibrationRun.ear(index) == 'Left' ? -1 : 1),
             isCurrent: current,
           );
         }

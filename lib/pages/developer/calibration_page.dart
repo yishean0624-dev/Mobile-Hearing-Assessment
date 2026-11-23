@@ -1,4 +1,7 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart';
 import 'package:mobile_hearing_app/core/assessment_session.dart';
 import 'package:mobile_hearing_app/core/errors/user_message.dart';
 import 'package:mobile_hearing_app/app/theme/app_theme.dart';
@@ -32,7 +35,6 @@ class _CalibrationPageState extends State<CalibrationPage>
       'Headphones and connection',
       'Measuring equipment',
       'Audio pack identifier',
-      'Masking audio pack identifier',
     ])
       key: TextEditingController(),
   };
@@ -40,10 +42,9 @@ class _CalibrationPageState extends State<CalibrationPage>
   int _setupStep = 0;
   double? _setupVolume;
   int? _volumeSteps;
-  bool _outputConfirmed = false, _toneChecked = false, _maskChecked = false;
+  bool _toneChecked = false;
   bool? _previewMasking;
   int _checkFrequency = 1000;
-  bool _checkRight = false;
   CalibrationRun? _run;
   int _index = 0;
   bool _busy = true;
@@ -71,6 +72,10 @@ class _CalibrationPageState extends State<CalibrationPage>
     });
   }
 
+  Timer? _headphoneTimer;
+  bool _pollingHeadphones = false;
+  bool _foreground = true;
+
   List<String> _headphones = [];
   String? _selectedHeadphones;
 
@@ -97,6 +102,64 @@ class _CalibrationPageState extends State<CalibrationPage>
     WidgetsBinding.instance.addObserver(this);
     _session.addListener(_onSessionChanged);
     _load();
+    _headphoneTimer = Timer.periodic(
+      const Duration(milliseconds: 300),
+      (_) => _pollHeadphones(),
+    );
+  }
+
+  Future<void> _pollHeadphones() async {
+    if (!mounted ||
+        !_foreground ||
+        _busy ||
+        _run != null ||
+        _pollingHeadphones) {
+      return;
+    }
+    _pollingHeadphones = true;
+    try {
+      final devices = (await DeviceAudio.outputs()).toSet().toList();
+      if (!mounted || !_foreground || _busy || _run != null) return;
+      if (listEquals(devices, _headphones)) {
+        if (_headphoneError ==
+            'Unable to check connected headphones. Check the connection. Detection will retry automatically.') {
+          setState(() => _headphoneError = null);
+        }
+        return;
+      }
+      final previous = _selectedHeadphones;
+      final selectionChanged = previous != null && !devices.contains(previous);
+      if (selectionChanged) await _stop();
+      if (!mounted || !_foreground || _busy || _run != null) return;
+      setState(() {
+        _updateHeadphones(devices);
+        if (previous != _selectedHeadphones) {
+          _toneChecked = false;
+          _setupVolume = null;
+        }
+        if (_selectedHeadphones != null) {
+          _headphoneError = null;
+        } else if (selectionChanged) {
+          _headphoneError = 'Measurement headphones disconnected. Reconnect them or select a connected device.';
+        }
+      });
+      if (_selectedHeadphones != null && previous != _selectedHeadphones) {
+        setState(() => _busy = true);
+        try {
+          await _initializeVolume(.5);
+        } finally {
+          if (mounted) setState(() => _busy = false);
+        }
+      }
+    } catch (_) {
+      if (mounted && _run == null) {
+        setState(
+          () => _headphoneError = 'Unable to check connected headphones. Check the connection. Detection will retry automatically.',
+        );
+      }
+    } finally {
+      _pollingHeadphones = false;
+    }
   }
 
   void _onSessionChanged() {
@@ -107,11 +170,7 @@ class _CalibrationPageState extends State<CalibrationPage>
             !_session.playing &&
             _session.played &&
             _session.error == null) {
-          if (_previewMasking!) {
-            _maskChecked = true;
-          } else {
-            _toneChecked = true;
-          }
+          _toneChecked = true;
           _previewMasking = null;
         }
       });
@@ -123,13 +182,8 @@ class _CalibrationPageState extends State<CalibrationPage>
       final run = await CalibrationStorage.load();
       final metadata = await CalibrationMetadata.detect();
       final headphones = await _connectedHeadphones();
-      final recordedMaskingPack =
-          run?.equipment['Masking audio pack identifier'];
-      if (run != null &&
-          run.includesMasking &&
-          recordedMaskingPack != null &&
-          recordedMaskingPack != metadata['Masking audio pack identifier']) {
-        _session.audioPackError = 'The masking audio files changed since this draft was created. Export these readings and start a new run for the installed audio pack.';
+      if (run?.includesMasking == true) {
+        _session.audioPackError = 'Masking calibration has been removed. Export this saved run and start a new tone-only run.';
       }
       if (mounted) {
         setState(() {
@@ -248,8 +302,7 @@ class _CalibrationPageState extends State<CalibrationPage>
       if (!devices.contains(_selectedHeadphones)) {
         setState(() {
           _updateHeadphones(devices);
-          _headphoneError =
-              'Selected headphones disconnected. Refresh and select a connected device.';
+          _headphoneError = 'Selected headphones disconnected. Reconnect them or select a connected device.';
         });
         _reveal(_headphoneFieldKey);
         return;
@@ -275,7 +328,7 @@ class _CalibrationPageState extends State<CalibrationPage>
     }
   }
 
-  Future<void> _preview(bool masking) async {
+  Future<void> _preview() async {
     if (_selectedHeadphones == null) {
       setState(
         () =>
@@ -287,7 +340,8 @@ class _CalibrationPageState extends State<CalibrationPage>
     setState(() {
       _busy = true;
       _startingPlay = true;
-      _previewMasking = masking;
+      _previewMasking = null;
+      _toneChecked = false;
       _audioError = null;
     });
     try {
@@ -306,13 +360,8 @@ class _CalibrationPageState extends State<CalibrationPage>
       if (_setupVolume == null) await _initializeVolume(.5);
       _session.mediaVolume = _setupVolume;
       _session.headphones = _selectedHeadphones;
-      _previewMasking = masking;
-      final index =
-          (masking ? 180 : 0) +
-          (_checkRight ? 90 : 0) +
-          CalibrationRun.frequencies.indexOf(_checkFrequency) * 10 +
-          9;
-      await _session.play(index);
+      _previewMasking = false;
+      await _session.playOutputCheck(_checkFrequency);
       if (mounted && _session.error != null) {
         setState(() => _previewMasking = null);
       }
@@ -320,8 +369,7 @@ class _CalibrationPageState extends State<CalibrationPage>
       if (mounted) {
         setState(() {
           _previewMasking = null;
-          _audioError =
-              'Unable to prepare the output check. Check the headphones and retry.';
+          _audioError = 'Unable to prepare the output check. Check the headphones and retry.';
         });
       }
     } finally {
@@ -335,12 +383,9 @@ class _CalibrationPageState extends State<CalibrationPage>
   }
 
   Future<void> _start() async {
-    if (!_outputConfirmed ||
-        !_toneChecked ||
-        !_maskChecked ||
-        _setupVolume == null) {
+    if (!_toneChecked || _playing || _startingPlay || _setupVolume == null) {
       setState(
-        () => _audioError = 'Play both output checks and confirm the measuring equipment can measure them before starting.',
+        () => _audioError = 'Let the tone output check finish before starting.',
       );
       return;
     }
@@ -360,7 +405,7 @@ class _CalibrationPageState extends State<CalibrationPage>
       if (!headphones.contains(_selectedHeadphones)) {
         setState(() {
           _updateHeadphones(headphones);
-          _headphoneError = 'Selected headphones disconnected. Refresh and select a connected device.';
+          _headphoneError = 'Selected headphones disconnected. Reconnect them or select a connected device.';
         });
         _reveal(_headphoneFieldKey);
         return;
@@ -472,7 +517,7 @@ class _CalibrationPageState extends State<CalibrationPage>
       builder: (_) =>
           CalibrationReadingsSheet(run: _run!, currentIndex: _index),
     );
-    if (selected != null && mounted) {
+    if (selected != null && mounted && !_run!.includesMasking) {
       setState(() {
         _index = selected;
         _readingError = null;
@@ -554,9 +599,7 @@ class _CalibrationPageState extends State<CalibrationPage>
         _session.mediaVolume = null;
         _session.audioPackError = null;
         _setupVolume = null;
-        _outputConfirmed = false;
         _toneChecked = false;
-        _maskChecked = false;
         _index = 0;
         _played = false;
         _value.clear();
@@ -570,11 +613,14 @@ class _CalibrationPageState extends State<CalibrationPage>
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    _session.setForeground(state == AppLifecycleState.resumed);
+    _foreground = state == AppLifecycleState.resumed;
+    _session.setForeground(_foreground);
+    if (_foreground) unawaited(_pollHeadphones());
   }
 
   @override
   void dispose() {
+    _headphoneTimer?.cancel();
     AssessmentSession.labCalibrationOpen = false;
     WidgetsBinding.instance.removeObserver(this);
     _session.removeListener(_onSessionChanged);
@@ -598,7 +644,7 @@ class _CalibrationPageState extends State<CalibrationPage>
 
     if (key == 'Headphones and connection') {
       final helperText = _headphones.isEmpty
-          ? 'Connect headphones, then press Refresh.'
+          ? 'Connect headphones. The list updates automatically.'
           : 'Choose the device used for measurement. Android controls the audio output.';
 
       return Column(
@@ -618,7 +664,7 @@ class _CalibrationPageState extends State<CalibrationPage>
             showLeadingIcon: false,
             sheetTitle: key,
             itemsHeader: 'CONNECTED OUTPUTS',
-            emptyMessage: 'Connect headphones, then press Refresh.',
+            emptyMessage: 'Connect headphones. The list updates automatically.',
             enabled: !_busy && _headphones.isNotEmpty,
             hasError: _headphoneError != null,
             onChanged: (device) async {
@@ -629,8 +675,6 @@ class _CalibrationPageState extends State<CalibrationPage>
                 _headphoneError = null;
                 entry.value.text = device ?? '';
                 _toneChecked = false;
-                _maskChecked = false;
-                _outputConfirmed = false;
               });
               if (device != null) {
                 try {
@@ -726,15 +770,6 @@ class _CalibrationPageState extends State<CalibrationPage>
                         ),
                       ),
                     ),
-                    TextButton.icon(
-                      onPressed: _busy ? null : _refreshEquipment,
-                      style: TextButton.styleFrom(
-                        visualDensity: VisualDensity.compact,
-                        padding: const EdgeInsets.symmetric(horizontal: 10),
-                      ),
-                      icon: const Icon(Icons.refresh_rounded, size: 18),
-                      label: const Text('Refresh'),
-                    ),
                   ],
                 ),
                 const SizedBox(height: 14),
@@ -790,66 +825,88 @@ class _CalibrationPageState extends State<CalibrationPage>
                     ),
                   ),
                   StatusTag(
-                    label:
-                        '${(_toneChecked ? 1 : 0) + (_maskChecked ? 1 : 0)} / 2 checked',
-                    icon: _toneChecked && _maskChecked
+                    label: '${_toneChecked ? 1 : 0} / 1 checked',
+                    icon: _toneChecked
                         ? Icons.check_circle_rounded
                         : Icons.radio_button_unchecked_rounded,
-                    bg: _toneChecked && _maskChecked
+                    bg: _toneChecked
                         ? clinical.standardModeContainer
                         : scheme.surfaceContainerLow,
-                    fg: _toneChecked && _maskChecked
+                    fg: _toneChecked
                         ? clinical.onStandardModeContainer
                         : scheme.onSurfaceVariant,
                   ),
                 ],
               ),
-              if (_selectedHeadphones != null) ...[
-                const SizedBox(height: 12),
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 12,
-                    vertical: 9,
-                  ),
-                  decoration: BoxDecoration(
-                    color: clinical.standardModeContainer.withValues(
-                      alpha: 0.6,
-                    ),
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(
-                      color: clinical.standardMode.withValues(alpha: 0.2),
-                    ),
-                  ),
-                  child: Row(
-                    children: [
-                      Icon(
-                        Icons.headphones_rounded,
-                        size: 18,
-                        color: clinical.standardMode,
-                      ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: Text(
-                          _selectedHeadphones!,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: theme.textTheme.labelLarge?.copyWith(
-                            fontWeight: FontWeight.w700,
-                            color: clinical.onStandardModeContainer,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
+              const SizedBox(height: 14),
+              ClinicalDropdown<int>(
+                items: CalibrationRun.frequencies,
+                selected: _checkFrequency,
+                titleBuilder: (f) => '$f Hz',
+                enableSearch: false,
+                labelText: 'Check frequency',
+                placeholderTitle: 'Select frequency',
+                showLeadingIcon: false,
+                sheetTitle: 'Check Frequency',
+                itemsHeader: 'CALIBRATION FREQUENCIES',
+                enabled: !_busy && !_playing,
+                onChanged: (f) {
+                  if (f == null) return;
+                  setState(() {
+                    _checkFrequency = f;
+                    _toneChecked = false;
+                  });
+                },
+              ),
               const SizedBox(height: 12),
-              Text(
-                'Use the lab measurement setup. Play tones and masking separately at app level 1.00. This checks equipment range; it does not establish calibration. Check other frequencies and ears as needed.',
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: scheme.onSurfaceVariant,
-                  height: 1.4,
+              const Text('Both ears play together during the output check.'),
+              const SizedBox(height: 12),
+              Center(
+                child: TonePlaybackEmblem(
+                  playing: _playing || _startingPlay,
+                  highlighted: _toneChecked,
+                  size: 124,
+                  accentColor: clinical.standardMode,
+                  accentContainer: clinical.standardModeContainer,
                 ),
+              ),
+              const SizedBox(height: 8),
+              AnimatedSwitcher(
+                duration: const Duration(milliseconds: 220),
+                child: Text(
+                  (_playing || _startingPlay)
+                      ? 'Playing tone check...'
+                      : (_toneChecked)
+                      ? 'Tone check completed. You can start calibrating.'
+                      : 'Play the tone output check at 100% to verify equipment range.',
+                  key: ValueKey(
+                    '${_playing || _startingPlay}:$_previewMasking:$_toneChecked',
+                  ),
+                  textAlign: TextAlign.center,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: (_playing || _startingPlay)
+                        ? scheme.onSurface
+                        : scheme.onSurfaceVariant,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+              const SizedBox(height: 14),
+              TonePlaybackButton(
+                playing:
+                    (_playing || _startingPlay) && _previewMasking == false,
+                enabled: !_busy && !_playing,
+                playLabel: _toneChecked
+                    ? 'Tone checked · Play again'
+                    : 'Play tone check (100%)',
+                stopLabel: 'Stop audio',
+                playIcon: _toneChecked
+                    ? Icons.check_circle_rounded
+                    : Icons.graphic_eq_rounded,
+                idleBackgroundColor: clinical.standardModeContainer,
+                idleForegroundColor: clinical.onStandardModeContainer,
+                onPlay: _preview,
+                onStop: _stop,
               ),
               const SizedBox(height: 14),
               Container(
@@ -902,20 +959,14 @@ class _CalibrationPageState extends State<CalibrationPage>
                             divisions: _volumeSteps,
                             label: '${((_setupVolume ?? .5) * 100).round()}%',
                             onChanged:
-                                _busy ||
-                                    _playing ||
-                                    _selectedHeadphones == null
+                                _busy || _playing || _selectedHeadphones == null
                                 ? null
                                 : (value) => setState(() {
                                     _setupVolume = value;
-                                    _outputConfirmed = false;
                                     _toneChecked = false;
-                                    _maskChecked = false;
                                   }),
                             onChangeEnd:
-                                _busy ||
-                                    _playing ||
-                                    _selectedHeadphones == null
+                                _busy || _playing || _selectedHeadphones == null
                                 ? null
                                 : (value) async {
                                     setState(() => _busy = true);
@@ -925,8 +976,7 @@ class _CalibrationPageState extends State<CalibrationPage>
                                     } catch (_) {
                                       if (mounted) {
                                         setState(
-                                          () => _audioError =
-                                              'Unable to adjust media volume. Retry.',
+                                          () => _audioError = 'Unable to adjust media volume. Retry.',
                                         );
                                       }
                                     } finally {
@@ -948,103 +998,6 @@ class _CalibrationPageState extends State<CalibrationPage>
                 ),
               ),
               const SizedBox(height: 14),
-              ClinicalDropdown<int>(
-                items: CalibrationRun.frequencies,
-                selected: _checkFrequency,
-                titleBuilder: (f) => '$f Hz',
-                enableSearch: false,
-                labelText: 'Check frequency',
-                placeholderTitle: 'Select frequency',
-                showLeadingIcon: false,
-                sheetTitle: 'Check Frequency',
-                itemsHeader: 'CALIBRATION FREQUENCIES',
-                enabled: !_busy && !_playing,
-                onChanged: (f) {
-                  if (f == null) return;
-                  setState(() {
-                    _checkFrequency = f;
-                    _outputConfirmed = false;
-                  });
-                },
-              ),
-              const SizedBox(height: 12),
-              _EarToggleSelector(
-                isRight: _checkRight,
-                enabled: !_busy && !_playing,
-                onChanged: (right) => setState(() {
-                  _checkRight = right;
-                  _outputConfirmed = false;
-                }),
-              ),
-              const SizedBox(height: 12),
-              Center(
-                child: TonePlaybackEmblem(
-                  playing: _playing || _startingPlay,
-                  highlighted: _toneChecked && _maskChecked,
-                  size: 124,
-                  accentColor: _previewMasking == true
-                      ? clinical.fsMode
-                      : clinical.standardMode,
-                  accentContainer: _previewMasking == true
-                      ? clinical.fsModeContainer
-                      : clinical.standardModeContainer,
-                ),
-              ),
-              const SizedBox(height: 8),
-              AnimatedSwitcher(
-                duration: const Duration(milliseconds: 220),
-                child: Text(
-                  (_playing || _startingPlay)
-                      ? (_previewMasking == true
-                            ? 'Playing masking check...'
-                            : 'Playing tone check...')
-                      : (_toneChecked && _maskChecked)
-                      ? 'Both checks completed. Confirm equipment range below.'
-                      : 'Play both output checks at 100% to verify equipment range.',
-                  key: ValueKey(
-                    '${_playing || _startingPlay}:$_previewMasking:$_toneChecked:$_maskChecked',
-                  ),
-                  textAlign: TextAlign.center,
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: (_playing || _startingPlay)
-                        ? scheme.onSurface
-                        : scheme.onSurfaceVariant,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ),
-              const SizedBox(height: 14),
-              TonePlaybackButton(
-                playing: (_playing || _startingPlay) && _previewMasking == false,
-                enabled: !_busy && !_playing,
-                playLabel: _toneChecked
-                    ? 'Tone checked · Play again'
-                    : 'Play tone check (100%)',
-                stopLabel: 'Stop audio',
-                playIcon: _toneChecked
-                    ? Icons.check_circle_rounded
-                    : Icons.graphic_eq_rounded,
-                idleBackgroundColor: clinical.standardModeContainer,
-                idleForegroundColor: clinical.onStandardModeContainer,
-                onPlay: () => _preview(false),
-                onStop: _stop,
-              ),
-              const SizedBox(height: 10),
-              TonePlaybackButton(
-                playing: (_playing || _startingPlay) && _previewMasking == true,
-                enabled: !_busy && !_playing,
-                playLabel: _maskChecked
-                    ? 'Masking checked · Play again'
-                    : 'Play masking check (100%)',
-                stopLabel: 'Stop audio',
-                playIcon: _maskChecked
-                    ? Icons.check_circle_rounded
-                    : Icons.blur_on_rounded,
-                idleBackgroundColor: clinical.fsModeContainer,
-                idleForegroundColor: clinical.onFsModeContainer,
-                onPlay: () => _preview(true),
-                onStop: _stop,
-              ),
               if (_playing && _previewMasking == null) ...[
                 const SizedBox(height: 10),
                 OutlinedButton.icon(
@@ -1054,52 +1007,6 @@ class _CalibrationPageState extends State<CalibrationPage>
                 ),
               ],
               const SizedBox(height: 14),
-              Material(
-                color: _outputConfirmed
-                    ? clinical.standardModeContainer.withValues(alpha: 0.45)
-                    : scheme.surfaceContainerLow,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(14),
-                  side: BorderSide(
-                    color: _outputConfirmed
-                        ? clinical.standardMode.withValues(alpha: 0.4)
-                        : scheme.outlineVariant.withValues(alpha: 0.7),
-                  ),
-                ),
-                clipBehavior: Clip.antiAlias,
-                child: CheckboxListTile(
-                  controlAffinity: ListTileControlAffinity.leading,
-                  contentPadding: const EdgeInsets.symmetric(
-                    horizontal: 10,
-                    vertical: 4,
-                  ),
-                  title: Text(
-                    'The lab equipment can measure the output at this phone volume.',
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      fontWeight: FontWeight.w600,
-                      color: !_toneChecked || !_maskChecked
-                          ? scheme.onSurfaceVariant
-                          : scheme.onSurface,
-                      height: 1.35,
-                    ),
-                  ),
-                  subtitle: !_toneChecked || !_maskChecked
-                      ? Padding(
-                          padding: const EdgeInsets.only(top: 2),
-                          child: Text(
-                            'Play both output checks above to enable confirmation.',
-                            style: theme.textTheme.labelSmall?.copyWith(
-                              color: scheme.onSurfaceVariant,
-                            ),
-                          ),
-                        )
-                      : null,
-                  value: _outputConfirmed,
-                  onChanged: !_toneChecked || !_maskChecked || _playing || _busy
-                      ? null
-                      : (v) => setState(() => _outputConfirmed = v!),
-                ),
-              ),
               if (_audioError != null) ...[
                 const SizedBox(height: 12),
                 CalibrationErrorBanner(
@@ -1113,8 +1020,7 @@ class _CalibrationPageState extends State<CalibrationPage>
       ),
       const SizedBox(height: 18),
       GradientActionButton(
-        enabled: !_busy,
-        loading: _busy,
+        enabled: !_busy && !_playing && !_startingPlay && _toneChecked,
         label: 'Start calibrating',
         icon: Icons.play_arrow_rounded,
         onPressed: _start,
@@ -1306,7 +1212,7 @@ class _CalibrationPageState extends State<CalibrationPage>
               ),
               const SizedBox(height: 14),
               GradientActionButton(
-                enabled: !_busy && _played,
+                enabled: !_busy && _played && !_run!.includesMasking,
                 label: 'Save and next',
                 icon: Icons.arrow_forward_rounded,
                 onPressed: _next,
@@ -1476,134 +1382,6 @@ class _CalibrationPageState extends State<CalibrationPage>
               ),
             ),
           ),
-        ),
-      ),
-    );
-  }
-}
-
-class _EarToggleSelector extends StatelessWidget {
-  const _EarToggleSelector({
-    required this.isRight,
-    required this.enabled,
-    required this.onChanged,
-  });
-
-  final bool isRight;
-  final bool enabled;
-  final ValueChanged<bool> onChanged;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-    final clinical =
-        theme.extension<ClinicalPalette>() ?? ClinicalPalette.light;
-
-    Widget buildOption({
-      required String label,
-      required String badge,
-      required bool selected,
-      required bool value,
-    }) {
-      return Expanded(
-        child: InkWell(
-          onTap: enabled && !selected ? () => onChanged(value) : null,
-          borderRadius: BorderRadius.circular(10),
-          child: AnimatedContainer(
-            duration: const Duration(milliseconds: 160),
-            padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 10),
-            decoration: BoxDecoration(
-              color: selected
-                  ? scheme.surfaceContainerLowest
-                  : Colors.transparent,
-              borderRadius: BorderRadius.circular(10),
-              border: selected
-                  ? Border.all(
-                      color: clinical.standardMode.withValues(alpha: 0.4),
-                    )
-                  : null,
-              boxShadow: selected
-                  ? [
-                      BoxShadow(
-                        color: scheme.shadow.withValues(alpha: 0.05),
-                        blurRadius: 6,
-                        offset: const Offset(0, 2),
-                      ),
-                    ]
-                  : null,
-            ),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Container(
-                  width: 22,
-                  height: 22,
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(
-                    color: selected
-                        ? clinical.standardModeContainer
-                        : scheme.surfaceContainerHigh,
-                    borderRadius: BorderRadius.circular(6),
-                  ),
-                  child: Text(
-                    badge,
-                    style: theme.textTheme.labelSmall?.copyWith(
-                      fontWeight: FontWeight.w800,
-                      color: selected
-                          ? clinical.onStandardModeContainer
-                          : scheme.onSurfaceVariant,
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Flexible(
-                  child: Text(
-                    label,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: theme.textTheme.labelLarge?.copyWith(
-                      fontWeight: selected ? FontWeight.w700 : FontWeight.w600,
-                      color: selected
-                          ? scheme.onSurface
-                          : scheme.onSurfaceVariant,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      );
-    }
-
-    return Opacity(
-      opacity: enabled ? 1.0 : 0.6,
-      child: Container(
-        padding: const EdgeInsets.all(4),
-        decoration: BoxDecoration(
-          color: scheme.surfaceContainerLow,
-          borderRadius: BorderRadius.circular(13),
-          border: Border.all(
-            color: scheme.outlineVariant.withValues(alpha: 0.7),
-          ),
-        ),
-        child: Row(
-          children: [
-            buildOption(
-              label: 'Left ear',
-              badge: 'L',
-              selected: !isRight,
-              value: false,
-            ),
-            const SizedBox(width: 4),
-            buildOption(
-              label: 'Right ear',
-              badge: 'R',
-              selected: isRight,
-              value: true,
-            ),
-          ],
         ),
       ),
     );
