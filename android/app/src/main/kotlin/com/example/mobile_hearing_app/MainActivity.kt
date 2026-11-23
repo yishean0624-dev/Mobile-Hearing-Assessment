@@ -14,12 +14,28 @@ class MainActivity : FlutterActivity() {
     private var ambientMicrophone: AmbientMicrophone? = null
     private var exportResult: MethodChannel.Result? = null
     private var exportBytes: ByteArray? = null
+    private var importResult: MethodChannel.Result? = null
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "auricheck/calibration_export")
             .setMethodCallHandler { call, result ->
-                if (call.method != "save") { result.notImplemented() }
+                if (call.method == "open") {
+                    if (importResult != null) { result.error("BUSY", "Import already open", null) }
+                    else {
+                        importResult = result
+                        try {
+                            startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+                                addCategory(Intent.CATEGORY_OPENABLE)
+                                type = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+                            }, 7402)
+                        } catch (e: Exception) {
+                            importResult = null
+                            result.error("IMPORT", e.message, null)
+                        }
+                    }
+                }
+                else if (call.method != "save") { result.notImplemented() }
                 else if (exportResult != null) { result.error("BUSY", "Export already open", null) }
                 else {
                     val bytes = call.argument<ByteArray>("bytes")
@@ -82,6 +98,8 @@ class MainActivity : FlutterActivity() {
     }
 
     override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
+        importResult?.error("CLOSED", "Import interrupted", null)
+        importResult = null
         exportResult?.error("CLOSED", "Export interrupted", null)
         exportResult = null; exportBytes = null
         ambientMicrophone?.dispose()
@@ -91,6 +109,29 @@ class MainActivity : FlutterActivity() {
 
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == 7402) {
+            val pending = importResult ?: return
+            importResult = null
+            if (resultCode != Activity.RESULT_OK) { pending.success(null); return }
+            try {
+                val uri = data?.data ?: throw IllegalStateException("Missing file")
+                val bytes = contentResolver.openInputStream(uri)?.use { input ->
+                    val output = java.io.ByteArrayOutputStream()
+                    val buffer = ByteArray(8192)
+                    var total = 0
+                    while (true) {
+                        val count = input.read(buffer)
+                        if (count < 0) break
+                        total += count
+                        if (total > 10 * 1024 * 1024) throw IllegalArgumentException("Workbook too large")
+                        output.write(buffer, 0, count)
+                    }
+                    output.toByteArray()
+                } ?: throw IllegalStateException("Cannot open file")
+                pending.success(bytes)
+            } catch (e: Exception) { pending.error("IMPORT", e.message, null) }
+            return
+        }
         if (requestCode != 7401) return
         val pending = exportResult ?: return
         val bytes = exportBytes

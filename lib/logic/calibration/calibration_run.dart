@@ -16,15 +16,20 @@ class CalibrationRun {
   final Map<String, String> equipment;
   final double mediaVolume;
   final String createdAt;
+  final String name;
   final Map<int, double> readings;
   CalibrationRun({
     required this.equipment,
     required this.mediaVolume,
     this.includesMasking = false,
+    String name = '',
     String? createdAt,
     Map<int, double>? readings,
-  }) : createdAt = createdAt ?? DateTime.now().toUtc().toIso8601String(),
+  }) : name = name.trim(),
+       createdAt = createdAt ?? DateTime.now().toUtc().toIso8601String(),
        readings = readings ?? {};
+  CalibrationRun withName(String name) =>
+      CalibrationRun.fromJson({...toJson(), 'name': name.trim()});
   static int frequency(int index) => frequencies[(index % 90) ~/ 10];
   static double volume(int index) => (index % 10 + 1) / 10;
   static String ear(int index) => index % 180 < 90 ? 'Left' : 'Right';
@@ -54,6 +59,7 @@ class CalibrationRun {
     'equipment': equipment,
     'mediaVolume': mediaVolume,
     'createdAt': createdAt,
+    'name': name,
     'readings': readings.map((key, value) => MapEntry('$key', value)),
   };
   factory CalibrationRun.fromJson(Map<String, dynamic> json) => CalibrationRun(
@@ -61,6 +67,7 @@ class CalibrationRun {
     equipment: Map<String, String>.from(json['equipment'] as Map),
     mediaVolume: (json['mediaVolume'] as num).toDouble(),
     createdAt: json['createdAt'] as String,
+    name: json['name'] as String? ?? '',
     readings: (json['readings'] as Map).map(
       (key, value) =>
           MapEntry(int.parse(key as String), (value as num).toDouble()),

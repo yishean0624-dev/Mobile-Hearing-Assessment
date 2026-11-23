@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:mobile_hearing_app/pages/developer/calibration_history_page.dart';
 import 'package:mobile_hearing_app/app/theme/app_theme.dart';
+import 'package:mobile_hearing_app/data/calibration/calibration_history_storage.dart';
 import 'package:mobile_hearing_app/data/calibration/calibration_storage.dart';
+import 'package:mobile_hearing_app/logic/calibration/calibration_history.dart';
 import 'package:mobile_hearing_app/logic/calibration/calibration_run.dart';
 import 'package:mobile_hearing_app/pages/developer/calibration_page.dart';
 import 'package:mobile_hearing_app/core/developer_settings.dart';
@@ -34,6 +37,7 @@ class _DeveloperScreenState extends State<DeveloperScreen> {
           ),
         );
   CalibrationRun? _calibrationDraft;
+  CalibrationHistory? _calibrationHistory;
 
   static String _formatLimit(double value) =>
       value == value.roundToDouble() ? value.toInt().toString() : '$value';
@@ -42,11 +46,6 @@ class _DeveloperScreenState extends State<DeveloperScreen> {
       !DeveloperSettings.simulation.value &&
       DeveloperSettings.showFs.value &&
       DeveloperSettings.noiseLimit.value == 45.0;
-
-  double? get _draftLimit => double.tryParse(_limitController.text.trim());
-
-  bool get _hasUnsavedLimit =>
-      _draftLimit != DeveloperSettings.noiseLimit.value;
 
   @override
   void initState() {
@@ -57,8 +56,17 @@ class _DeveloperScreenState extends State<DeveloperScreen> {
   Future<void> _loadCalibrationSummary() async {
     try {
       final run = await CalibrationStorage.load();
+      CalibrationHistory? history;
+      try {
+        history = await CalibrationHistoryStorage.load();
+      } catch (_) {
+        // Non-critical summary badge; full error is surfaced on the history page.
+      }
       if (mounted) {
-        setState(() => _calibrationDraft = run);
+        setState(() {
+          _calibrationDraft = run;
+          _calibrationHistory = history;
+        });
       }
     } catch (_) {
       // Non-critical summary badge; ignore read errors on developer menu.
@@ -157,92 +165,6 @@ class _DeveloperScreenState extends State<DeveloperScreen> {
     super.dispose();
   }
 
-  Widget _buildHeroCard(
-    ThemeData theme,
-    ColorScheme scheme,
-    ClinicalPalette clinical,
-  ) {
-    final isSimActive = DeveloperSettings.simulation.value;
-    final activeLimit = _formatLimit(DeveloperSettings.noiseLimit.value);
-
-    return Container(
-      padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(
-        gradient: clinical.brandGradient,
-        borderRadius: BorderRadius.circular(22),
-        boxShadow: [
-          BoxShadow(
-            color: scheme.primary.withValues(alpha: 0.22),
-            blurRadius: 18,
-            offset: const Offset(0, 8),
-          ),
-        ],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Container(
-                width: 46,
-                height: 46,
-                decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: 0.2),
-                  borderRadius: BorderRadius.circular(14),
-                ),
-                child: const Icon(
-                  Icons.tune_rounded,
-                  color: Colors.white,
-                  size: 24,
-                ),
-              ),
-              const SizedBox(width: 14),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Calibration & Diagnostics',
-                      style: theme.textTheme.titleMedium?.copyWith(
-                        color: Colors.white,
-                        fontWeight: FontWeight.w800,
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      'Local device overrides for testing and acoustic thresholds.',
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: Colors.white.withValues(alpha: 0.92),
-                        height: 1.35,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 14),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              _HeroChip(
-                icon: isSimActive
-                    ? Icons.science_rounded
-                    : Icons.check_circle_outline_rounded,
-                label: isSimActive ? 'Simulation ON' : 'Live mode',
-              ),
-              _HeroChip(
-                icon: Icons.mic_none_rounded,
-                label: 'Noise ≤ $activeLimit dB',
-              ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-
   Widget _buildCalibrationCard(
     ThemeData theme,
     ColorScheme scheme,
@@ -273,9 +195,7 @@ class _DeveloperScreenState extends State<DeveloperScreen> {
           draft.includesMasking && CalibrationRun.isMasking(draft.nextIndex);
       final phase = inMasking ? 'Masking' : 'Pure tone';
       statusLabel = '$phase · $count/$total';
-      statusIcon = inMasking
-          ? Icons.blur_on_rounded
-          : Icons.graphic_eq_rounded;
+      statusIcon = inMasking ? Icons.blur_on_rounded : Icons.graphic_eq_rounded;
       statusBg = inMasking
           ? clinical.fsModeContainer
           : clinical.standardModeContainer;
@@ -344,6 +264,104 @@ class _DeveloperScreenState extends State<DeveloperScreen> {
     );
   }
 
+  Widget _buildCalibrationHistoryCard(
+    ThemeData theme,
+    ColorScheme scheme,
+    ClinicalPalette clinical,
+  ) {
+    final history = _calibrationHistory;
+    final runCount = history?.runs.length ?? 0;
+    final hasDefault = history?.defaultId != null;
+
+    final String statusLabel;
+    final IconData statusIcon;
+    final Color statusBg;
+    final Color statusFg;
+
+    if (runCount == 0) {
+      statusLabel = 'No saved runs';
+      statusIcon = Icons.folder_open_rounded;
+      statusBg = scheme.surfaceContainerLow;
+      statusFg = scheme.onSurfaceVariant;
+    } else if (hasDefault) {
+      statusLabel = '$runCount ${runCount == 1 ? 'run' : 'runs'} · Default set';
+      statusIcon = Icons.verified_rounded;
+      statusBg = clinical.fsModeContainer;
+      statusFg = clinical.onFsModeContainer;
+    } else {
+      statusLabel = '$runCount ${runCount == 1 ? 'saved run' : 'saved runs'}';
+      statusIcon = Icons.history_rounded;
+      statusBg = clinical.standardModeContainer;
+      statusFg = clinical.onStandardModeContainer;
+    }
+
+    return AccentCard(
+      padding: EdgeInsets.zero,
+      child: Material(
+        type: MaterialType.transparency,
+        child: InkWell(
+          onTap: () async {
+            await Navigator.push(
+              context,
+              MaterialPageRoute<void>(
+                builder: (_) => const CalibrationHistoryPage(),
+              ),
+            );
+            await _loadCalibrationSummary();
+          },
+          child: Padding(
+            padding: const EdgeInsets.all(18),
+            child: Row(
+              children: [
+                DeveloperIconBadge(
+                  icon: Icons.history_rounded,
+                  iconColor: clinical.fsMode,
+                  backgroundColor: clinical.fsModeContainer,
+                  size: 46,
+                ),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      StatusTag(
+                        label: statusLabel,
+                        icon: statusIcon,
+                        bg: statusBg,
+                        fg: statusFg,
+                      ),
+                      const SizedBox(height: 8),
+                      Text(
+                        'Calibration history',
+                        style: theme.textTheme.titleSmall?.copyWith(
+                          fontWeight: FontWeight.w800,
+                          color: scheme.onSurface,
+                        ),
+                      ),
+                      const SizedBox(height: 3),
+                      Text(
+                        'Inspect saved runs, choose a default dataset, or import Excel',
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: scheme.onSurfaceVariant,
+                          height: 1.35,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Icon(
+                  Icons.chevron_right_rounded,
+                  color: scheme.onSurfaceVariant,
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -372,10 +390,6 @@ class _DeveloperScreenState extends State<DeveloperScreen> {
             child: ListView(
               padding: const EdgeInsets.fromLTRB(20, 8, 20, 36),
               children: [
-                _buildHeroCard(theme, scheme, clinical),
-
-                const SizedBox(height: 24),
-
                 // Section 1: Lab Tone Calibration
                 DeveloperSectionHeader(
                   title: 'Acoustic Calibration',
@@ -383,6 +397,8 @@ class _DeveloperScreenState extends State<DeveloperScreen> {
                 ),
                 const SizedBox(height: 10),
                 _buildCalibrationCard(theme, scheme, clinical),
+                const SizedBox(height: 12),
+                _buildCalibrationHistoryCard(theme, scheme, clinical),
 
                 const SizedBox(height: 24),
 
@@ -476,27 +492,6 @@ class _DeveloperScreenState extends State<DeveloperScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Wrap(
-                        spacing: 8,
-                        runSpacing: 6,
-                        crossAxisAlignment: WrapCrossAlignment.center,
-                        children: [
-                          StatusTag(
-                            label: 'Active: $activeLimit dB',
-                            icon: Icons.mic_none_rounded,
-                            bg: clinical.standardModeContainer,
-                            fg: clinical.onStandardModeContainer,
-                          ),
-                          if (_hasUnsavedLimit)
-                            StatusTag(
-                              label: 'Unsaved change',
-                              icon: Icons.edit_rounded,
-                              bg: clinical.simulationBanner,
-                              fg: clinical.onSimulationBanner,
-                            ),
-                        ],
-                      ),
-                      const SizedBox(height: 14),
                       TextField(
                         controller: _limitController,
                         keyboardType: const TextInputType.numberWithOptions(
@@ -507,8 +502,6 @@ class _DeveloperScreenState extends State<DeveloperScreen> {
                         decoration: InputDecoration(
                           labelText: 'Accepted surrounding-noise limit',
                           suffixText: 'dB',
-                          helperText: 'Default: 45 dB. Quiet duration remains 5 seconds.',
-                          helperMaxLines: 3,
                           errorText: _error,
                           prefixIcon: Icon(
                             Icons.mic_none_rounded,
@@ -516,36 +509,25 @@ class _DeveloperScreenState extends State<DeveloperScreen> {
                           ),
                         ),
                       ),
-                      const SizedBox(height: 12),
-                      Wrap(
-                        spacing: 8,
-                        runSpacing: 8,
-                        children: [35.0, 45.0, 55.0].map((preset) {
-                          final selected = _draftLimit == preset;
-                          return ChoiceChip(
-                            label: Text(
-                              preset == 45.0
-                                  ? '${preset.toInt()} dB (Default)'
-                                  : '${preset.toInt()} dB',
+                      const SizedBox(height: 8),
+                      Text.rich(
+                        TextSpan(
+                          children: [
+                            const TextSpan(
+                              text:
+                                  'The default limit is 45 dB. Current limit: ',
                             ),
-                            selected: selected,
-                            selectedColor: clinical.standardModeContainer,
-                            labelStyle: TextStyle(
-                              color: selected
-                                  ? clinical.onStandardModeContainer
-                                  : scheme.onSurface,
-                              fontWeight: selected
-                                  ? FontWeight.w700
-                                  : FontWeight.w500,
+                            TextSpan(
+                              text: '$activeLimit dB',
+                              style: const TextStyle(
+                                fontWeight: FontWeight.bold,
+                              ),
                             ),
-                            onSelected: (_) {
-                              setState(() {
-                                _limitController.text = _formatLimit(preset);
-                                _error = null;
-                              });
-                            },
-                          );
-                        }).toList(),
+                          ],
+                        ),
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: scheme.onSurfaceVariant,
+                        ),
                       ),
                       const SizedBox(height: 16),
                       SizedBox(
@@ -580,37 +562,6 @@ class _DeveloperScreenState extends State<DeveloperScreen> {
             ),
           ),
         ),
-      ),
-    );
-  }
-}
-
-class _HeroChip extends StatelessWidget {
-  final IconData icon;
-  final String label;
-
-  const _HeroChip({required this.icon, required this.label});
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-      decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.18),
-        borderRadius: BorderRadius.circular(999),
-        border: Border.all(color: Colors.white.withValues(alpha: 0.25)),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icon, size: 14, color: Colors.white),
-          const SizedBox(width: 5),
-          Text(
-            label,
-            style: Theme.of(context).textTheme.labelSmall
-                ?.copyWith(color: Colors.white, fontWeight: FontWeight.w700),
-          ),
-        ],
       ),
     );
   }

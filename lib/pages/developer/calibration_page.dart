@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import 'package:mobile_hearing_app/data/calibration/calibration_history_storage.dart';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart';
 import 'package:mobile_hearing_app/core/assessment_session.dart';
@@ -29,6 +31,9 @@ class _CalibrationPageState extends State<CalibrationPage>
     with WidgetsBindingObserver {
   late final _session = CalibrationSession(audio: widget.audio);
   final _value = TextEditingController();
+  final _runName = TextEditingController(text: 'Calibration 1');
+  String? _nameError;
+  final _runNameKey = GlobalKey();
   final _fields = {
     for (final key in [
       'Phone model',
@@ -48,6 +53,7 @@ class _CalibrationPageState extends State<CalibrationPage>
   CalibrationRun? _run;
   int _index = 0;
   bool _busy = true;
+  bool _allowPop = false;
   bool _startingPlay = false;
   bool get _playing => _session.playing;
   bool get _played => _session.played;
@@ -180,6 +186,8 @@ class _CalibrationPageState extends State<CalibrationPage>
   Future<void> _load() async {
     try {
       final run = await CalibrationStorage.load();
+      final suggestedName =
+          run?.name ?? await CalibrationHistoryStorage.nextName();
       final metadata = await CalibrationMetadata.detect();
       final headphones = await _connectedHeadphones();
       if (run?.includesMasking == true) {
@@ -191,6 +199,7 @@ class _CalibrationPageState extends State<CalibrationPage>
             _fields[entry.key]?.text = entry.value;
           }
           _run = run;
+          _runName.text = suggestedName;
           _audioError = _session.audioPackError;
           if (run == null) _updateHeadphones(headphones);
           _session.mediaVolume = run?.mediaVolume;
@@ -268,6 +277,11 @@ class _CalibrationPageState extends State<CalibrationPage>
   }
 
   Future<void> _back() async {
+    if (_busy) return;
+    if (_run != null) {
+      await _finishRun(startNew: false);
+      return;
+    }
     if (_run == null && _setupStep == 1) {
       await _stop();
       if (!mounted) return;
@@ -283,6 +297,11 @@ class _CalibrationPageState extends State<CalibrationPage>
 
   Future<void> _continueToOutputCheck() async {
     if (_busy) return;
+    if (_runName.text.trim().isEmpty) {
+      setState(() => _nameError = 'Enter a name.');
+      _reveal(_runNameKey);
+      return;
+    }
     if (_selectedHeadphones == null) {
       setState(
         () =>
@@ -416,6 +435,7 @@ class _CalibrationPageState extends State<CalibrationPage>
         throw const UserMessage('Turn up the phone media volume.');
       }
       final run = CalibrationRun(
+        name: _runName.text,
         equipment: _fields.map((k, v) => MapEntry(k, v.text.trim())),
         mediaVolume: volume,
       );
@@ -554,61 +574,81 @@ class _CalibrationPageState extends State<CalibrationPage>
     }
   }
 
-  Future<void> _newRun() async {
+  Future<void> _newRun() => _finishRun(startNew: true);
+
+  Future<void> _finishRun({required bool startNew}) async {
     await _stop();
     if (!mounted) return;
-    final confirmed = await showDialog<bool>(
+    final choice = await showDialog<String>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Start a new measurement run?'),
+        title: Text(startNew ? 'Start a new run?' : 'Leave this run?'),
         content: const Text(
-          'Export the current readings first if you need them. Confirming will discard the saved draft and return to measurement setup.',
+          'Save this run to calibration history, or discard the current draft. Previously saved history is kept.',
         ),
         actions: [
           TextButton(
-            onPressed: () => Navigator.pop(context, false),
+            onPressed: () => Navigator.pop(context),
             child: const Text('Cancel'),
           ),
+          TextButton(
+            onPressed: () => Navigator.pop(context, 'discard'),
+            child: const Text('Discard'),
+          ),
           FilledButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: const Text('New run'),
+            onPressed: () => Navigator.pop(context, 'save'),
+            child: const Text('Save & exit'),
           ),
         ],
       ),
     );
-    if (confirmed == true && mounted) {
-      setState(() => _busy = true);
-      try {
-        await CalibrationStorage.clearDraft();
-      } catch (_) {
-        if (mounted) {
-          setState(() {
-            _busy = false;
-            _error = 'Unable to clear the saved run. Your current readings are retained. Retry starting a new run.';
-          });
-        }
-        return;
+    if (choice == null || !mounted) return;
+    setState(() => _busy = true);
+    try {
+      if (choice == 'save') await CalibrationHistoryStorage.save(_run!);
+      await CalibrationStorage.clearDraft();
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          _busy = false;
+          _error = 'Unable to save or close the draft. Your current run is retained. Retry.';
+        });
       }
-      if (!mounted) return;
-      setState(() {
-        _run = null;
-        _setupStep = 0;
-        _headphoneError = null;
-        _readingError = null;
-        _audioError = null;
-        _session.mediaVolume = null;
-        _session.audioPackError = null;
-        _setupVolume = null;
-        _toneChecked = false;
-        _index = 0;
-        _played = false;
-        _value.clear();
-        _error = null;
-      });
-      _scrollToTop();
-      await _refreshEquipment();
-      if (_selectedHeadphones != null) await _initializeVolume(.5);
+      return;
     }
+    if (!mounted) return;
+    if (!startNew) {
+      setState(() {
+        _busy = false;
+        _allowPop = true;
+      });
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) Navigator.pop(context);
+      });
+      return;
+    }
+    final suggestedName = await CalibrationHistoryStorage.nextName();
+    if (!mounted) return;
+    setState(() {
+      _run = null;
+      _runName.text = suggestedName;
+      _nameError = null;
+      _setupStep = 0;
+      _headphoneError = null;
+      _readingError = null;
+      _audioError = null;
+      _session.mediaVolume = null;
+      _session.audioPackError = null;
+      _setupVolume = null;
+      _toneChecked = false;
+      _index = 0;
+      _played = false;
+      _value.clear();
+      _error = null;
+    });
+    _scrollToTop();
+    await _refreshEquipment();
+    if (_selectedHeadphones != null) await _initializeVolume(.5);
   }
 
   @override
@@ -627,6 +667,7 @@ class _CalibrationPageState extends State<CalibrationPage>
     _session.dispose();
     _scrollController.dispose();
     _value.dispose();
+    _runName.dispose();
     for (final c in _fields.values) {
       c.dispose();
     }
@@ -643,10 +684,6 @@ class _CalibrationPageState extends State<CalibrationPage>
     final key = entry.key;
 
     if (key == 'Headphones and connection') {
-      final helperText = _headphones.isEmpty
-          ? 'Connect headphones. The list updates automatically.'
-          : 'Choose the device used for measurement. Android controls the audio output.';
-
       return Column(
         key: _headphoneFieldKey,
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -694,19 +731,11 @@ class _CalibrationPageState extends State<CalibrationPage>
               padding: const EdgeInsets.fromLTRB(12, 6, 12, 0),
               child: Text(
                 _headphoneError!,
-                style: theme.textTheme.bodySmall?.copyWith(color: scheme.error),
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: theme.colorScheme.error,
+                ),
               ),
             ),
-          const SizedBox(height: 6),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 12),
-            child: Text(
-              helperText,
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: scheme.onSurfaceVariant,
-              ),
-            ),
-          ),
         ],
       );
     }
@@ -740,6 +769,26 @@ class _CalibrationPageState extends State<CalibrationPage>
           label: 'Hardware & Audio Pack',
         ),
         const SizedBox(height: 16),
+        TextField(
+          key: _runNameKey,
+          controller: _runName,
+          enabled: !_busy,
+          textCapitalization: TextCapitalization.sentences,
+          onChanged: (_) {
+            if (_nameError != null) {
+              setState(
+                () => _nameError = _runName.text.trim().isEmpty
+                    ? 'Enter a name.'
+                    : null,
+              );
+            }
+          },
+          decoration: InputDecoration(
+            labelText: 'Name',
+            errorText: _nameError,
+          ),
+        ),
+        const SizedBox(height: 18),
         SectionHeader(
           title: 'DEVICE & AUDIO SETUP',
           accentColor: clinical.standardMode,
@@ -1326,7 +1375,7 @@ class _CalibrationPageState extends State<CalibrationPage>
     final complete = _run != null && _index >= _run!.totalCount;
 
     return PopScope(
-      canPop: _run != null || _setupStep == 0,
+      canPop: _allowPop || (_run == null && _setupStep == 0),
       onPopInvokedWithResult: (didPop, _) {
         if (!didPop) _back();
       },

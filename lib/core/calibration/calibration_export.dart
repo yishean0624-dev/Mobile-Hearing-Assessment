@@ -19,6 +19,7 @@ class CalibrationExport {
     for (final entry in {
       'Created (Malaysia time, UTC+8)': _malaysiaTime(run.createdAt),
       'Phone media volume (%)': '${run.mediaVolume * 100}',
+      if (run.name.isNotEmpty) 'Run name': run.name,
       ...run.equipment,
     }.entries) {
       setup.appendRow([TextCellValue(entry.key), TextCellValue(entry.value)]);
