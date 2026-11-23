@@ -271,7 +271,6 @@ class _DeveloperScreenState extends State<DeveloperScreen> {
   ) {
     final history = _calibrationHistory;
     final runCount = history?.runs.length ?? 0;
-    final hasDefault = history?.defaultId != null;
 
     final String statusLabel;
     final IconData statusIcon;
@@ -283,11 +282,6 @@ class _DeveloperScreenState extends State<DeveloperScreen> {
       statusIcon = Icons.folder_open_rounded;
       statusBg = scheme.surfaceContainerLow;
       statusFg = scheme.onSurfaceVariant;
-    } else if (hasDefault) {
-      statusLabel = '$runCount ${runCount == 1 ? 'run' : 'runs'} · Default set';
-      statusIcon = Icons.verified_rounded;
-      statusBg = clinical.fsModeContainer;
-      statusFg = clinical.onFsModeContainer;
     } else {
       statusLabel = '$runCount ${runCount == 1 ? 'saved run' : 'saved runs'}';
       statusIcon = Icons.history_rounded;
