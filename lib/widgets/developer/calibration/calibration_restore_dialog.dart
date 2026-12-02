@@ -4,8 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:mobile_hearing_app/app/theme/app_theme.dart';
 import 'package:mobile_hearing_app/core/audio/device_audio.dart';
 import 'package:mobile_hearing_app/logic/calibration/calibration_run.dart';
-import 'package:mobile_hearing_app/widgets/developer/calibration_widgets.dart';
-import 'package:mobile_hearing_app/widgets/developer/developer_settings_widgets.dart';
+import 'package:mobile_hearing_app/widgets/developer/calibration/calibration_widgets.dart';
+import 'package:mobile_hearing_app/widgets/shared/clinical_dialog.dart';
 
 /// Checks restoration conditions together; never records a measurement.
 class CalibrationRestoreDialog extends StatefulWidget {
@@ -79,143 +79,127 @@ class _CalibrationRestoreDialogState extends State<CalibrationRestoreDialog> {
     final recordedHeadphones =
         widget.run.equipment['Headphones and connection'] ??
         'Headphones not recorded';
-    final recordedVolume = (widget.run.mediaVolume * 100).toStringAsFixed(1);
+    final recordedVolume = (widget.run.mediaVolume * 100).round().toString();
     final currentVolume = _volume == null
         ? 'Checking...'
-        : '${(_volume! * 100).toStringAsFixed(1)}%';
+        : '${(_volume! * 100).round().toString()}%';
 
-    return AlertDialog(
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
-      title: Row(
+    return ClinicalDialog(
+      icon: Icons.restore_rounded,
+      showCloseButton: true,
+      title: 'Restore this run?',
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          DeveloperIconBadge(
-            icon: Icons.restore_rounded,
-            iconColor: clinical.standardMode,
-            backgroundColor: clinical.standardModeContainer,
-            size: 38,
-          ),
-          const SizedBox(width: 12),
-          const Expanded(
-            child: Text(
-              'Restore this run?',
-              style: TextStyle(fontWeight: FontWeight.w800),
-            ),
-          ),
-        ],
-      ),
-      content: SingleChildScrollView(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Container(
-              padding: const EdgeInsets.all(11),
-              decoration: BoxDecoration(
-                color: clinical.simulationBanner,
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(
-                  color: clinical.onSimulationBanner.withValues(alpha: 0.25),
-                ),
-              ),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Icon(
-                    Icons.warning_amber_rounded,
-                    size: 18,
-                    color: clinical.onSimulationBanner,
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      'This replaces the current draft. Save it to history first if you need it.',
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: clinical.onSimulationBanner,
-                        fontWeight: FontWeight.w600,
-                        height: 1.35,
-                      ),
-                    ),
-                  ),
-                ],
+          Container(
+            padding: const EdgeInsets.all(11),
+            decoration: BoxDecoration(
+              color: clinical.simulationBanner,
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(
+                color: clinical.onSimulationBanner.withValues(alpha: 0.25),
               ),
             ),
-            const SizedBox(height: 12),
-            _RestoreCheckTile(
-              matched: _headphonesMatch,
-              icon: Icons.headphones_rounded,
-              title: 'Recorded headphones',
-              detail: recordedHeadphones,
-              status: _headphonesMatch
-                  ? 'Headphones connected'
-                  : 'Connect the recorded headphones to continue.',
-            ),
-            const SizedBox(height: 10),
-            _RestoreCheckTile(
-              matched: _volumeMatches,
-              icon: Icons.volume_up_rounded,
-              title: 'Media volume',
-              detail:
-                  'Recorded: $recordedVolume% · Current: $currentVolume',
-              status: _volumeMatches
-                  ? 'Volume matches recorded setting'
-                  : 'Restore phone media volume to match this run.',
-              action: !_volumeMatches
-                  ? Align(
-                      alignment: Alignment.centerLeft,
-                      child: TextButton(
-                        onPressed: _busy || !_headphonesMatch
-                            ? null
-                            : () => _check(restore: true),
-                        style: TextButton.styleFrom(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 10,
-                            vertical: 4,
-                          ),
-                          visualDensity: VisualDensity.compact,
-                        ),
-                        child: const Text('Restore volume'),
-                      ),
-                    )
-                  : null,
-            ),
-            const SizedBox(height: 12),
-            Row(
+            child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Icon(
-                  Icons.info_outline_rounded,
-                  size: 15,
-                  color: scheme.onSurfaceVariant,
+                  Icons.warning_amber_rounded,
+                  size: 18,
+                  color: clinical.onSimulationBanner,
                 ),
-                const SizedBox(width: 6),
+                const SizedBox(width: 8),
                 Expanded(
                   child: Text(
-                    'A matching name cannot prove physical identity or the media route. Use the original physical headphones.',
+                    'This replaces the current draft. Save it to history first if you need it.',
                     style: theme.textTheme.bodySmall?.copyWith(
-                      color: scheme.onSurfaceVariant,
+                      color: clinical.onSimulationBanner,
+                      fontWeight: FontWeight.w600,
                       height: 1.35,
                     ),
                   ),
                 ),
               ],
             ),
-            if (_error != null) ...[
-              const SizedBox(height: 12),
-              CalibrationErrorBanner(message: _error!),
+          ),
+          const SizedBox(height: 12),
+          _RestoreCheckTile(
+            matched: _headphonesMatch,
+            icon: Icons.headphones_rounded,
+            title: 'Recorded headphones',
+            detail: recordedHeadphones,
+            status: _headphonesMatch
+                ? 'Headphones connected'
+                : 'Connect the recorded headphones to continue.',
+          ),
+          const SizedBox(height: 10),
+          _RestoreCheckTile(
+            matched: _volumeMatches,
+            icon: Icons.volume_up_rounded,
+            title: 'Media volume',
+            detail: 'Recorded: $recordedVolume% · Current: $currentVolume',
+            status: _volumeMatches
+                ? 'Volume matches recorded setting'
+                : 'Restore phone media volume to match this run.',
+            action: !_volumeMatches
+                ? Align(
+                    alignment: Alignment.centerLeft,
+                    child: TextButton(
+                      onPressed: _busy || !_headphonesMatch
+                          ? null
+                          : () => _check(restore: true),
+                      style: TextButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 4,
+                        ),
+                        visualDensity: VisualDensity.compact,
+                      ),
+                      child: const Text('Restore volume'),
+                    ),
+                  )
+                : null,
+          ),
+          const SizedBox(height: 12),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Icon(
+                Icons.info_outline_rounded,
+                size: 15,
+                color: scheme.onSurfaceVariant,
+              ),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  'A matching name cannot prove physical identity or the media route. Use the original physical headphones.',
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: scheme.onSurfaceVariant,
+                    height: 1.35,
+                  ),
+                ),
+              ),
             ],
+          ),
+          if (_error != null) ...[
+            const SizedBox(height: 12),
+            CalibrationErrorBanner(message: _error!),
           ],
-        ),
+        ],
       ),
       actions: [
-        TextButton(
+        ClinicalDialogButton.secondary(
+          context: context,
+          label: 'Cancel',
           onPressed: () => Navigator.pop(context, false),
-          child: const Text('Cancel'),
         ),
-        FilledButton(
+        ClinicalDialogButton.primary(
+          context: context,
+          label: 'Restore',
           onPressed: _busy || !_headphonesMatch || !_volumeMatches
               ? null
               : () => _check(confirm: true),
-          child: const Text('Restore'),
         ),
       ],
     );

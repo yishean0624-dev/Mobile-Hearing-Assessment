@@ -295,6 +295,7 @@ class ClinicalDropdownFormField<T> extends FormField<T> {
     String? emptyMessage,
     super.enabled = true,
     super.validator,
+    super.autovalidateMode,
   }) : super(
          initialValue: value,
          builder: (field) {

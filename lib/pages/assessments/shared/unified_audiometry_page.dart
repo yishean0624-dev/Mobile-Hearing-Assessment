@@ -17,6 +17,7 @@ import 'package:mobile_hearing_app/logic/assessment_shared/test_mode.dart';
 import 'package:mobile_hearing_app/logic/assessment_shared/gaussian_process.dart';
 import 'package:mobile_hearing_app/pages/results/assessment_score_page.dart';
 import 'package:mobile_hearing_app/logic/participants/participant_profile.dart';
+import 'package:mobile_hearing_app/widgets/shared/clinical_dialog.dart';
 import 'package:mobile_hearing_app/widgets/shared/clinical_ui_components.dart';
 
 class UnifiedAudiometryScreen extends StatefulWidget {
@@ -705,77 +706,36 @@ class _UnifiedAudiometryScreenState extends State<UnifiedAudiometryScreen>
     double sum = 0;
     resL.forEach((k, v) => sum += v);
     savedLeftEarThreshold = resL.isNotEmpty ? sum / resL.length : 0.0;
-    showDialog(
+    showDialog<void>(
       context: context,
       barrierDismissible: false,
       builder: (c) {
-        final theme = Theme.of(c);
-        final scheme = theme.colorScheme;
-        final palette =
-            theme.extension<ClinicalPalette>() ?? ClinicalPalette.light;
-        final isFs = widget.mode == TestMode.fsTest;
-        final accent = isFs ? palette.fsMode : palette.standardMode;
-        final container = isFs
-            ? palette.fsModeContainer
-            : palette.standardModeContainer;
-        return AlertDialog(
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(22),
-          ),
-          icon: Container(
-            width: 52,
-            height: 52,
-            decoration: BoxDecoration(
-              color: container,
-              borderRadius: BorderRadius.circular(16),
-            ),
-            child: Icon(Icons.check_circle_rounded, color: accent, size: 28),
-          ),
-          title: Text(
-            '${t('left_ear')} Done',
-            textAlign: TextAlign.center,
-            style: theme.textTheme.titleLarge?.copyWith(
-              fontWeight: FontWeight.w800,
-              color: scheme.onSurface,
-            ),
-          ),
-          content: Text(
-            'Left ear screening is complete. Keep your headphones in place and continue when you are ready to test your right ear.',
-            textAlign: TextAlign.center,
-            style: theme.textTheme.bodyMedium?.copyWith(
-              color: scheme.onSurfaceVariant,
-              height: 1.45,
-            ),
-          ),
-          actionsAlignment: MainAxisAlignment.center,
+        final tone = widget.mode == TestMode.fsTest
+            ? ClinicalDialogTone.secondary
+            : ClinicalDialogTone.primary;
+        return ClinicalDialog(
+          centered: true,
+          tone: tone,
+          icon: Icons.check_circle_rounded,
+          title: '${t('left_ear')} Done',
+          subtitle:
+              'Left ear screening is complete. Keep your headphones in place and continue when you are ready to test your right ear.',
           actions: [
-            SizedBox(
-              width: double.infinity,
-              child: FilledButton(
-                style: FilledButton.styleFrom(
-                  backgroundColor: accent,
-                  foregroundColor: scheme.onPrimary,
-                  minimumSize: const Size.fromHeight(48),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                ),
-                onPressed: () {
-                  Navigator.pop(c);
-                  setState(() {
-                    left = false;
-                    freq = 1000;
-                    testedL.clear();
-                    testedR.clear();
-                    confidence = 0;
-                  });
-                  _startNewFreq(1000);
-                },
-                child: const Text(
-                  'Start Right Ear',
-                  style: TextStyle(fontWeight: FontWeight.w700),
-                ),
-              ),
+            ClinicalDialogButton.primary(
+              context: c,
+              label: 'Start Right Ear',
+              tone: tone,
+              onPressed: () {
+                Navigator.pop(c);
+                setState(() {
+                  left = false;
+                  freq = 1000;
+                  testedL.clear();
+                  testedR.clear();
+                  confidence = 0;
+                });
+                _startNewFreq(1000);
+              },
             ),
           ],
         );
@@ -787,83 +747,38 @@ class _UnifiedAudiometryScreenState extends State<UnifiedAudiometryScreen>
     if (widget.mode == TestMode.fsTest && !isNotchPhase) {
       baselineNbL = Map.from(resL);
       baselineNbR = Map.from(resR);
-      showDialog(
+      showDialog<void>(
         context: context,
         barrierDismissible: false,
-        builder: (c) {
-          final theme = Theme.of(c);
-          final scheme = theme.colorScheme;
-          final palette =
-              theme.extension<ClinicalPalette>() ?? ClinicalPalette.light;
-          return AlertDialog(
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(22),
-            ),
-            icon: Container(
-              width: 52,
-              height: 52,
-              decoration: BoxDecoration(
-                color: palette.fsModeContainer,
-                borderRadius: BorderRadius.circular(16),
-              ),
-              child: Icon(
-                Icons.analytics_rounded,
-                color: palette.fsMode,
-                size: 28,
-              ),
-            ),
-            title: Text(
-              'Phase 1 Complete',
-              textAlign: TextAlign.center,
-              style: theme.textTheme.titleLarge?.copyWith(
-                color: scheme.onSurface,
-                fontWeight: FontWeight.w800,
-              ),
-            ),
-            content: Text(
+        builder: (c) => ClinicalDialog(
+          centered: true,
+          tone: ClinicalDialogTone.secondary,
+          icon: Icons.analytics_rounded,
+          title: 'Phase 1 Complete',
+          subtitle:
               'Baseline Narrowband data acquired.\n\nPlease keep the headphones on. We are now starting the Notched-Noise Phase 2.',
-              textAlign: TextAlign.center,
-              style: theme.textTheme.bodyMedium?.copyWith(
-                color: scheme.onSurfaceVariant,
-                height: 1.45,
-              ),
+          actions: [
+            ClinicalDialogButton.primary(
+              context: c,
+              label: 'Start Phase 2',
+              tone: ClinicalDialogTone.secondary,
+              onPressed: () {
+                Navigator.pop(c);
+                setState(() {
+                  isNotchPhase = true;
+                  left = true;
+                  freq = 1000;
+                  resL.clear();
+                  resR.clear();
+                  testedL.clear();
+                  testedR.clear();
+                  confidence = 0;
+                });
+                _startNewFreq(1000);
+              },
             ),
-            actionsAlignment: MainAxisAlignment.center,
-            actions: [
-              SizedBox(
-                width: double.infinity,
-                child: FilledButton(
-                  style: FilledButton.styleFrom(
-                    backgroundColor: palette.fsMode,
-                    foregroundColor: scheme.onSecondary,
-                    minimumSize: const Size.fromHeight(48),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                  ),
-                  onPressed: () {
-                    Navigator.pop(c);
-                    setState(() {
-                      isNotchPhase = true;
-                      left = true;
-                      freq = 1000;
-                      resL.clear();
-                      resR.clear();
-                      testedL.clear();
-                      testedR.clear();
-                      confidence = 0;
-                    });
-                    _startNewFreq(1000);
-                  },
-                  child: const Text(
-                    'Start Phase 2',
-                    style: TextStyle(fontWeight: FontWeight.w700),
-                  ),
-                ),
-              ),
-            ],
-          );
-        },
+          ],
+        ),
       );
       return;
     }
@@ -1392,12 +1307,37 @@ class _AssessmentStatusCard extends StatelessWidget {
         ? (isPracticeMode ? 'Practice paused' : 'Assessment paused')
         : 'Audio issue';
 
-    return AccentCard(
-      accentGradient: accentGradient,
-      padding: const EdgeInsets.all(18),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
+    return Container(
+      decoration: BoxDecoration(
+        color: scheme.surfaceContainerLowest,
+        borderRadius: BorderRadius.circular(24),
+        border: Border.all(
+          color: scheme.outlineVariant.withValues(alpha: 0.65),
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.14),
+            blurRadius: 28,
+            offset: const Offset(0, 12),
+          ),
+        ],
+      ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(23),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Container(
+              height: 3.5,
+              decoration: BoxDecoration(gradient: accentGradient),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(22, 22, 22, 18),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -1565,7 +1505,11 @@ class _AssessmentStatusCard extends StatelessWidget {
               ),
             ),
           ],
-        ],
+                ],
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

@@ -4,6 +4,7 @@ import 'package:mobile_hearing_app/core/assessment_session.dart';
 import 'package:mobile_hearing_app/core/developer_settings.dart';
 import 'package:mobile_hearing_app/logic/assessment_shared/test_mode.dart';
 import 'package:mobile_hearing_app/pages/assessments/standard_audiometry/standard_audiometry_page.dart';
+import 'package:mobile_hearing_app/widgets/shared/clinical_dialog.dart';
 import 'package:mobile_hearing_app/widgets/shared/clinical_ui_components.dart';
 
 class AssessmentSelectionPage extends StatelessWidget {
@@ -154,26 +155,21 @@ class AssessmentSelectionPage extends StatelessWidget {
   }
 
   Future<void> _showFsDevelopmentNotice(BuildContext context) {
-    final palette =
-        Theme.of(context).extension<ClinicalPalette>() ?? ClinicalPalette.light;
-    final scheme = Theme.of(context).colorScheme;
-
     return showDialog<void>(
       context: context,
-      builder: (dialogContext) => AlertDialog(
-        icon: Icon(Icons.construction_rounded, color: palette.fsMode, size: 36),
-        title: const Text('FS Test Battery is under development'),
-        content: const Text(
-          'This assessment is being kept in the app for future work, but it is not available to start right now.',
-        ),
+      builder: (dialogContext) => ClinicalDialog(
+        centered: true,
+        tone: ClinicalDialogTone.secondary,
+        icon: Icons.construction_rounded,
+        title: 'FS Test Battery is under development',
+        subtitle:
+            'This assessment is being kept in the app for future work, but it is not available to start right now.',
         actions: [
-          FilledButton(
-            style: FilledButton.styleFrom(
-              backgroundColor: scheme.secondary,
-              foregroundColor: scheme.onSecondary,
-            ),
+          ClinicalDialogButton.primary(
+            context: dialogContext,
+            label: 'Got it',
+            tone: ClinicalDialogTone.secondary,
             onPressed: () => Navigator.pop(dialogContext),
-            child: const Text('Got it'),
           ),
         ],
       ),

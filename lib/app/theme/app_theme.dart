@@ -227,6 +227,29 @@ class AppTheme {
         ),
         margin: EdgeInsets.zero,
       ),
+      dialogTheme: DialogThemeData(
+        backgroundColor: scheme.surfaceContainerLowest,
+        surfaceTintColor: Colors.transparent,
+        elevation: 16,
+        shadowColor: Colors.black.withValues(alpha: 0.14),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(24),
+          side: BorderSide(
+            color: scheme.outlineVariant.withValues(alpha: 0.65),
+          ),
+        ),
+        titleTextStyle: TextStyle(
+          fontSize: 18.5,
+          fontWeight: FontWeight.w800,
+          letterSpacing: -0.25,
+          color: scheme.onSurface,
+        ),
+        contentTextStyle: TextStyle(
+          fontSize: 14,
+          height: 1.45,
+          color: scheme.onSurfaceVariant,
+        ),
+      ),
       elevatedButtonTheme: ElevatedButtonThemeData(
         style: ElevatedButton.styleFrom(
           backgroundColor: scheme.primary,

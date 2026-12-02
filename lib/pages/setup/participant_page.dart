@@ -270,62 +270,59 @@ class _ParticipantPageState extends State<ParticipantPage> {
                   const SizedBox(height: 16),
                 ],
 
-                // Intro Header Card
-                AccentCard(
-                  accentGradient: clinical.brandGradient,
-                  padding: const EdgeInsets.all(20),
-                  child: Row(
-                    children: [
-                      Container(
-                        width: 52,
-                        height: 52,
-                        decoration: BoxDecoration(
-                          color: clinical.standardModeContainer,
-                          borderRadius: BorderRadius.circular(16),
-                          border: Border.all(
-                            color: clinical.standardMode.withValues(
-                              alpha: 0.16,
+                if (widget.editing) ...[
+                  AccentCard(
+                    accentGradient: clinical.brandGradient,
+                    padding: const EdgeInsets.all(20),
+                    child: Row(
+                      children: [
+                        Container(
+                          width: 52,
+                          height: 52,
+                          decoration: BoxDecoration(
+                            color: clinical.standardModeContainer,
+                            borderRadius: BorderRadius.circular(16),
+                            border: Border.all(
+                              color: clinical.standardMode.withValues(
+                                alpha: 0.16,
+                              ),
                             ),
                           ),
+                          child: Icon(
+                            Icons.person_outline_rounded,
+                            color: clinical.standardMode,
+                            size: 26,
+                          ),
                         ),
-                        child: Icon(
-                          Icons.person_outline_rounded,
-                          color: clinical.standardMode,
-                          size: 26,
-                        ),
-                      ),
-                      const SizedBox(width: 16),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              widget.editing
-                                  ? 'Update profile'
-                                  : 'Who is taking the test?',
-                              style: theme.textTheme.titleMedium?.copyWith(
-                                fontSize: 17.5,
-                                fontWeight: FontWeight.w800,
-                                letterSpacing: -0.2,
+                        const SizedBox(width: 16),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'Update profile',
+                                style: theme.textTheme.titleMedium?.copyWith(
+                                  fontSize: 17.5,
+                                  fontWeight: FontWeight.w800,
+                                  letterSpacing: -0.2,
+                                ),
                               ),
-                            ),
-                            const SizedBox(height: 4),
-                            Text(
-                              widget.editing
-                                  ? 'Edit name, gender, or age for this record.'
-                                  : 'Choose a saved participant or register a new profile.',
-                              style: theme.textTheme.bodySmall?.copyWith(
-                                color: scheme.onSurfaceVariant,
-                                height: 1.38,
+                              const SizedBox(height: 4),
+                              Text(
+                                'Edit name, gender, or age for this record.',
+                                style: theme.textTheme.bodySmall?.copyWith(
+                                  color: scheme.onSurfaceVariant,
+                                  height: 1.38,
+                                ),
                               ),
-                            ),
-                          ],
+                            ],
+                          ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
-                ),
-                const SizedBox(height: 24),
+                  const SizedBox(height: 24),
+                ],
 
                 // Participant Selector (Search ON)
                 if (!_loading && !widget.editing) ...[
@@ -515,12 +512,13 @@ class _ParticipantPageState extends State<ParticipantPage> {
                     padding: const EdgeInsets.all(20),
                     child: Form(
                       key: _form,
-                      autovalidateMode: AutovalidateMode.onUserInteraction,
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           TextFormField(
                             controller: _name,
+                            autovalidateMode:
+                                AutovalidateMode.onUserInteraction,
                             textCapitalization: TextCapitalization.words,
                             decoration: const InputDecoration(
                               prefixIcon: Icon(Icons.badge_outlined),
@@ -533,6 +531,8 @@ class _ParticipantPageState extends State<ParticipantPage> {
                           const SizedBox(height: 16),
                           ClinicalDropdownFormField<ParticipantGender>(
                             enableSearch: false,
+                            autovalidateMode:
+                                AutovalidateMode.onUserInteraction,
                             items: ParticipantGender.values,
                             value: _gender,
                             labelText: 'Gender',
@@ -548,6 +548,8 @@ class _ParticipantPageState extends State<ParticipantPage> {
                           const SizedBox(height: 16),
                           TextFormField(
                             controller: _age,
+                            autovalidateMode:
+                                AutovalidateMode.onUserInteraction,
                             keyboardType: TextInputType.number,
                             decoration: const InputDecoration(
                               prefixIcon: Icon(Icons.cake_outlined),

@@ -14,9 +14,10 @@ import 'package:mobile_hearing_app/data/calibration/calibration_storage.dart';
 import 'package:mobile_hearing_app/logic/calibration/calibration_run.dart';
 import 'package:mobile_hearing_app/core/audio/device_audio.dart';
 import 'package:mobile_hearing_app/core/audio/assessment/assessment_audio.dart';
-import 'package:mobile_hearing_app/widgets/developer/calibration_widgets.dart';
+import 'package:mobile_hearing_app/widgets/developer/calibration/calibration_widgets.dart';
 import 'package:mobile_hearing_app/widgets/developer/developer_settings_widgets.dart';
 import 'package:mobile_hearing_app/widgets/setup/setup_progress.dart';
+import 'package:mobile_hearing_app/widgets/shared/clinical_dialog.dart';
 import 'package:mobile_hearing_app/widgets/shared/clinical_dropdown.dart';
 import 'package:mobile_hearing_app/widgets/shared/clinical_ui_components.dart';
 
@@ -581,23 +582,29 @@ class _CalibrationPageState extends State<CalibrationPage>
     if (!mounted) return;
     final choice = await showDialog<String>(
       context: context,
-      builder: (context) => AlertDialog(
-        title: Text(startNew ? 'Start a new run?' : 'Leave this run?'),
-        content: const Text(
-          'Save this run to calibration history, or discard the current draft. Previously saved history is kept.',
-        ),
+      builder: (dialogContext) => ClinicalDialog(
+        centered: true,
+        icon: startNew ? Icons.add_circle_outline_rounded : Icons.exit_to_app_rounded,
+        title: startNew ? 'Start a new run?' : 'Leave this run?',
+        subtitle:
+            'Save this run to calibration history, or discard the current draft. Previously saved history is kept.',
+        stackActions: true,
         actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Cancel'),
+          ClinicalDialogButton.primary(
+            context: dialogContext,
+            label: 'Save & exit',
+            onPressed: () => Navigator.pop(dialogContext, 'save'),
           ),
-          TextButton(
-            onPressed: () => Navigator.pop(context, 'discard'),
-            child: const Text('Discard'),
+          ClinicalDialogButton.secondary(
+            context: dialogContext,
+            label: 'Discard',
+            danger: true,
+            onPressed: () => Navigator.pop(dialogContext, 'discard'),
           ),
-          FilledButton(
-            onPressed: () => Navigator.pop(context, 'save'),
-            child: const Text('Save & exit'),
+          ClinicalDialogButton.subtle(
+            context: dialogContext,
+            label: 'Cancel',
+            onPressed: () => Navigator.pop(dialogContext),
           ),
         ],
       ),

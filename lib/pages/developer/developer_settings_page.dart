@@ -1,13 +1,24 @@
 import 'package:flutter/material.dart';
-import 'package:mobile_hearing_app/pages/developer/calibration_history_page.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:mobile_hearing_app/pages/developer/calibration/calibration_history_page.dart';
 import 'package:mobile_hearing_app/app/theme/app_theme.dart';
 import 'package:mobile_hearing_app/data/calibration/calibration_history_storage.dart';
 import 'package:mobile_hearing_app/data/calibration/calibration_storage.dart';
+import 'package:mobile_hearing_app/data/participants/participant_repository.dart';
+import 'package:mobile_hearing_app/data/spl_hl/spl_participant_repository.dart';
+import 'package:mobile_hearing_app/data/spl_hl/spl_test_storage.dart';
+import 'package:mobile_hearing_app/data/storage/storage_manager.dart';
 import 'package:mobile_hearing_app/logic/calibration/calibration_history.dart';
 import 'package:mobile_hearing_app/logic/calibration/calibration_run.dart';
-import 'package:mobile_hearing_app/pages/developer/calibration_page.dart';
+import 'package:mobile_hearing_app/logic/spl_hl/spl_test.dart';
+import 'package:mobile_hearing_app/pages/developer/calibration/calibration_page.dart';
+import 'package:mobile_hearing_app/pages/developer/developer_assessment_history_page.dart';
+import 'package:mobile_hearing_app/pages/developer/developer_participants_page.dart';
+import 'package:mobile_hearing_app/pages/developer/spl_hl/spl_test_setup_page.dart';
+import 'package:mobile_hearing_app/pages/developer/spl_hl/spl_analysis_page.dart';
 import 'package:mobile_hearing_app/core/developer_settings.dart';
 import 'package:mobile_hearing_app/widgets/developer/developer_settings_widgets.dart';
+import 'package:mobile_hearing_app/widgets/shared/clinical_dialog.dart';
 import 'package:mobile_hearing_app/widgets/shared/clinical_ui_components.dart';
 
 class DeveloperScreen extends StatefulWidget {
@@ -38,6 +49,9 @@ class _DeveloperScreenState extends State<DeveloperScreen> {
         );
   CalibrationRun? _calibrationDraft;
   CalibrationHistory? _calibrationHistory;
+  List<SplTest> _splTests = const [];
+  int _assessmentParticipantCount = 0;
+  int _splParticipantCount = 0;
 
   static String _formatLimit(double value) =>
       value == value.roundToDouble() ? value.toInt().toString() : '$value';
@@ -62,10 +76,28 @@ class _DeveloperScreenState extends State<DeveloperScreen> {
       } catch (_) {
         // Non-critical summary badge; full error is surfaced on the history page.
       }
+      List<SplTest> splTests = const [];
+      try {
+        splTests = await SplTestStorage.load();
+      } catch (_) {
+        // Non-critical summary badge; full error is surfaced on the analysis page.
+      }
+      var assessmentCount = 0;
+      var splCount = 0;
+      try {
+        final prefs = await SharedPreferences.getInstance();
+        assessmentCount = (await ParticipantRepository(prefs).load()).length;
+        splCount = (await SplParticipantRepository(prefs).load()).length;
+      } catch (_) {
+        // Non-critical summary badge; full error is surfaced on the participant page.
+      }
       if (mounted) {
         setState(() {
           _calibrationDraft = run;
           _calibrationHistory = history;
+          _splTests = splTests;
+          _assessmentParticipantCount = assessmentCount;
+          _splParticipantCount = splCount;
         });
       }
     } catch (_) {
@@ -129,19 +161,22 @@ class _DeveloperScreenState extends State<DeveloperScreen> {
   Future<void> _confirmRestoreDefaults() async {
     final confirmed = await showDialog<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Restore default settings?'),
-        content: const Text(
-          'This will disable Simulation mode, show the FS Test Battery, and reset the surrounding-noise limit to 45.',
-        ),
+      builder: (ctx) => ClinicalDialog(
+        centered: true,
+        icon: Icons.restore_rounded,
+        title: 'Restore default settings?',
+        subtitle:
+            'This will disable Simulation mode, show the FS Test Battery, and reset the surrounding-noise limit to 45.',
         actions: [
-          TextButton(
+          ClinicalDialogButton.secondary(
+            context: ctx,
+            label: 'Cancel',
             onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Cancel'),
           ),
-          FilledButton(
+          ClinicalDialogButton.primary(
+            context: ctx,
+            label: 'Restore',
             onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Restore'),
           ),
         ],
       ),
@@ -356,6 +391,357 @@ class _DeveloperScreenState extends State<DeveloperScreen> {
     );
   }
 
+  Widget _buildSplTestCard(
+    ThemeData theme,
+    ColorScheme scheme,
+    ClinicalPalette clinical,
+  ) {
+    final defaultRun = _calibrationHistory?.runs[_calibrationHistory?.defaultId];
+    final hasDefault = defaultRun != null;
+    final defaultName = defaultRun == null
+        ? ''
+        : (defaultRun.name.isEmpty ? 'Default calibration' : defaultRun.name);
+
+    return AccentCard(
+      accentGradient: hasDefault ? clinical.brandGradient : null,
+      padding: EdgeInsets.zero,
+      child: Material(
+        type: MaterialType.transparency,
+        child: InkWell(
+          onTap: () async {
+            await Navigator.push(
+              context,
+              MaterialPageRoute<void>(
+                builder: (_) => const SplTestSetupPage(),
+              ),
+            );
+            await _loadCalibrationSummary();
+          },
+          child: Padding(
+            padding: const EdgeInsets.all(18),
+            child: Row(
+              children: [
+                DeveloperIconBadge(
+                  icon: Icons.hearing_rounded,
+                  iconColor: clinical.standardMode,
+                  backgroundColor: clinical.standardModeContainer,
+                  size: 46,
+                ),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      StatusTag(
+                        label: hasDefault
+                            ? 'Default · $defaultName'
+                            : 'Set default first',
+                        icon: hasDefault
+                            ? Icons.check_circle_rounded
+                            : Icons.info_outline_rounded,
+                        bg: hasDefault
+                            ? clinical.standardModeContainer
+                            : scheme.surfaceContainerLow,
+                        fg: hasDefault
+                            ? clinical.onStandardModeContainer
+                            : scheme.onSurfaceVariant,
+                      ),
+                      const SizedBox(height: 8),
+                      Text(
+                        'Start SPL–HL Test',
+                        style: theme.textTheme.titleSmall?.copyWith(
+                          fontWeight: FontWeight.w800,
+                          color: scheme.onSurface,
+                        ),
+                      ),
+                      const SizedBox(height: 3),
+                      Text(
+                        'Find each participant’s minimum audible level',
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: scheme.onSurfaceVariant,
+                          height: 1.35,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Icon(
+                  Icons.chevron_right_rounded,
+                  color: scheme.onSurfaceVariant,
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildSplAnalysisCard(
+    ThemeData theme,
+    ColorScheme scheme,
+    ClinicalPalette clinical,
+  ) {
+    final total = _splTests.length;
+    final completed = _splTests.where((t) => t.complete).length;
+    final hasRecords = total > 0;
+    final statusLabel = !hasRecords
+        ? 'No results yet'
+        : '$completed completed · $total ${total == 1 ? 'record' : 'records'}';
+
+    return AccentCard(
+      padding: EdgeInsets.zero,
+      child: Material(
+        type: MaterialType.transparency,
+        child: InkWell(
+          onTap: () async {
+            await Navigator.push(
+              context,
+              MaterialPageRoute<void>(
+                builder: (_) => const SplAnalysisPage(),
+              ),
+            );
+            await _loadCalibrationSummary();
+          },
+          child: Padding(
+            padding: const EdgeInsets.all(18),
+            child: Row(
+              children: [
+                DeveloperIconBadge(
+                  icon: Icons.analytics_outlined,
+                  iconColor: clinical.fsMode,
+                  backgroundColor: clinical.fsModeContainer,
+                  size: 46,
+                ),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      StatusTag(
+                        label: statusLabel,
+                        icon: hasRecords
+                            ? Icons.analytics_outlined
+                            : Icons.folder_open_rounded,
+                        bg: hasRecords
+                            ? clinical.fsModeContainer
+                            : scheme.surfaceContainerLow,
+                        fg: hasRecords
+                            ? clinical.onFsModeContainer
+                            : scheme.onSurfaceVariant,
+                      ),
+                      const SizedBox(height: 8),
+                      Text(
+                        'SPL–HL Analysis & History',
+                        style: theme.textTheme.titleSmall?.copyWith(
+                          fontWeight: FontWeight.w800,
+                          color: scheme.onSurface,
+                        ),
+                      ),
+                      const SizedBox(height: 3),
+                      Text(
+                        'Current averages, calculations and participant results',
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: scheme.onSurfaceVariant,
+                          height: 1.35,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Icon(
+                  Icons.chevron_right_rounded,
+                  color: scheme.onSurfaceVariant,
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildParticipantCard({
+    required ThemeData theme,
+    required ColorScheme scheme,
+    required ClinicalPalette clinical,
+    required DeveloperParticipantScope scope,
+    required int count,
+  }) {
+    final isSpl = scope == DeveloperParticipantScope.splHl;
+    final hasProfiles = count > 0;
+    final iconColor = isSpl ? clinical.fsMode : clinical.standardMode;
+    final bgColor = isSpl
+        ? clinical.fsModeContainer
+        : clinical.standardModeContainer;
+    final fgColor = isSpl
+        ? clinical.onFsModeContainer
+        : clinical.onStandardModeContainer;
+    final statusLabel = !hasProfiles
+        ? 'No saved profiles'
+        : '$count ${count == 1 ? 'profile' : 'profiles'}';
+
+    return AccentCard(
+      padding: EdgeInsets.zero,
+      child: Material(
+        type: MaterialType.transparency,
+        child: InkWell(
+          onTap: () async {
+            await Navigator.push(
+              context,
+              MaterialPageRoute<void>(
+                builder: (_) => DeveloperParticipantsPage(scope: scope),
+              ),
+            );
+            await _loadCalibrationSummary();
+          },
+          child: Padding(
+            padding: const EdgeInsets.all(18),
+            child: Row(
+              children: [
+                DeveloperIconBadge(
+                  icon: isSpl
+                      ? Icons.science_outlined
+                      : Icons.people_outline_rounded,
+                  iconColor: iconColor,
+                  backgroundColor: bgColor,
+                  size: 46,
+                ),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      StatusTag(
+                        label: statusLabel,
+                        icon: hasProfiles
+                            ? Icons.person_outline_rounded
+                            : Icons.folder_open_rounded,
+                        bg: hasProfiles ? bgColor : scheme.surfaceContainerLow,
+                        fg: hasProfiles ? fgColor : scheme.onSurfaceVariant,
+                      ),
+                      const SizedBox(height: 8),
+                      Text(
+                        isSpl
+                            ? 'SPL–HL participants'
+                            : 'Assessment participants',
+                        style: theme.textTheme.titleSmall?.copyWith(
+                          fontWeight: FontWeight.w800,
+                          color: scheme.onSurface,
+                        ),
+                      ),
+                      const SizedBox(height: 3),
+                      Text(
+                        isSpl
+                            ? 'View, add, edit, or delete SPL–HL research profiles'
+                            : 'View, add, edit, or delete regular assessment profiles',
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: scheme.onSurfaceVariant,
+                          height: 1.35,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Icon(
+                  Icons.chevron_right_rounded,
+                  color: scheme.onSurfaceVariant,
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildAssessmentHistoryCard(
+    ThemeData theme,
+    ColorScheme scheme,
+    ClinicalPalette clinical,
+  ) {
+    final count = globalTestHistory.length;
+    final hasRecords = count > 0;
+    final statusLabel = !hasRecords
+        ? 'No saved records'
+        : '$count ${count == 1 ? 'saved record' : 'saved records'}';
+
+    return AccentCard(
+      padding: EdgeInsets.zero,
+      child: Material(
+        type: MaterialType.transparency,
+        child: InkWell(
+          onTap: () async {
+            await Navigator.push(
+              context,
+              MaterialPageRoute<void>(
+                builder: (_) => const DeveloperAssessmentHistoryPage(),
+              ),
+            );
+            if (mounted) setState(() {});
+          },
+          child: Padding(
+            padding: const EdgeInsets.all(18),
+            child: Row(
+              children: [
+                DeveloperIconBadge(
+                  icon: Icons.history_rounded,
+                  iconColor: clinical.standardMode,
+                  backgroundColor: clinical.standardModeContainer,
+                  size: 46,
+                ),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      StatusTag(
+                        label: statusLabel,
+                        icon: hasRecords
+                            ? Icons.assessment_outlined
+                            : Icons.folder_open_rounded,
+                        bg: hasRecords
+                            ? clinical.standardModeContainer
+                            : scheme.surfaceContainerLow,
+                        fg: hasRecords
+                            ? clinical.onStandardModeContainer
+                            : scheme.onSurfaceVariant,
+                      ),
+                      const SizedBox(height: 8),
+                      Text(
+                        'Assessment history',
+                        style: theme.textTheme.titleSmall?.copyWith(
+                          fontWeight: FontWeight.w800,
+                          color: scheme.onSurface,
+                        ),
+                      ),
+                      const SizedBox(height: 3),
+                      Text(
+                        'Inspect or delete saved Standard Audiometry and FS records',
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: scheme.onSurfaceVariant,
+                          height: 1.35,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Icon(
+                  Icons.chevron_right_rounded,
+                  color: scheme.onSurfaceVariant,
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -393,6 +779,52 @@ class _DeveloperScreenState extends State<DeveloperScreen> {
                 _buildCalibrationCard(theme, scheme, clinical),
                 const SizedBox(height: 12),
                 _buildCalibrationHistoryCard(theme, scheme, clinical),
+
+                const SizedBox(height: 24),
+
+                // Section 2: SPL–HL Research
+                DeveloperSectionHeader(
+                  title: 'SPL–HL Research',
+                  accentColor: clinical.standardMode,
+                ),
+                const SizedBox(height: 10),
+                _buildSplTestCard(theme, scheme, clinical),
+                const SizedBox(height: 12),
+                _buildSplAnalysisCard(theme, scheme, clinical),
+
+                const SizedBox(height: 24),
+
+                // Section 3: Participant Settings (separated)
+                DeveloperSectionHeader(
+                  title: 'Participant Settings',
+                  accentColor: clinical.standardMode,
+                ),
+                const SizedBox(height: 10),
+                _buildParticipantCard(
+                  theme: theme,
+                  scheme: scheme,
+                  clinical: clinical,
+                  scope: DeveloperParticipantScope.assessment,
+                  count: _assessmentParticipantCount,
+                ),
+                const SizedBox(height: 12),
+                _buildParticipantCard(
+                  theme: theme,
+                  scheme: scheme,
+                  clinical: clinical,
+                  scope: DeveloperParticipantScope.splHl,
+                  count: _splParticipantCount,
+                ),
+
+                const SizedBox(height: 24),
+
+                // Section 4: Assessment History Management
+                DeveloperSectionHeader(
+                  title: 'Assessment History',
+                  accentColor: clinical.standardMode,
+                ),
+                const SizedBox(height: 10),
+                _buildAssessmentHistoryCard(theme, scheme, clinical),
 
                 const SizedBox(height: 24),
 

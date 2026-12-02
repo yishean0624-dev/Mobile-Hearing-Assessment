@@ -2,8 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:mobile_hearing_app/app/theme/app_theme.dart';
 import 'package:mobile_hearing_app/core/utils/record_time.dart';
 import 'package:mobile_hearing_app/logic/calibration/calibration_run.dart';
-import 'package:mobile_hearing_app/widgets/developer/calibration_widgets.dart';
+import 'package:mobile_hearing_app/widgets/developer/calibration/calibration_widgets.dart';
 import 'package:mobile_hearing_app/widgets/developer/developer_settings_widgets.dart';
+import 'package:mobile_hearing_app/widgets/shared/clinical_dialog.dart';
 import 'package:mobile_hearing_app/widgets/shared/clinical_ui_components.dart';
 
 class CalibrationHistoryRunCard extends StatelessWidget {
@@ -174,7 +175,7 @@ class CalibrationHistoryRunCard extends StatelessWidget {
                         MetaTag(
                           icon: Icons.volume_up_rounded,
                           label:
-                              '${(run.mediaVolume * 100).toStringAsFixed(1)}%',
+                              '${(run.mediaVolume * 100).toStringAsFixed(2)}%',
                         ),
                         MetaTag(
                           icon: complete
@@ -281,172 +282,80 @@ class _CalibrationImportDialogState extends State<CalibrationImportDialog> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    final clinical =
-        theme.extension<ClinicalPalette>() ?? ClinicalPalette.light;
 
     final headphones =
         run.equipment['Headphones and connection'] ?? 'Headphones not recorded';
     final phoneModel = run.equipment['Phone model'] ?? 'Phone not recorded';
-    final volumePercent = (run.mediaVolume * 100).toStringAsFixed(1);
+    final volumePercent = (run.mediaVolume * 100).toStringAsFixed(2);
 
-    return AlertDialog(
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
-      title: Row(
+    return ClinicalDialog(
+      icon: Icons.file_upload_outlined,
+      showCloseButton: true,
+      title: 'Import calibration?',
+      subtitle: 'Add this workbook to calibration history.',
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          DeveloperIconBadge(
-            icon: Icons.file_upload_outlined,
-            iconColor: clinical.standardMode,
-            backgroundColor: clinical.standardModeContainer,
-            size: 38,
+          TextField(
+            controller: _name,
+            textCapitalization: TextCapitalization.sentences,
+            decoration: const InputDecoration(labelText: 'Name'),
+            onChanged: (_) => setState(() {}),
           ),
-          const SizedBox(width: 12),
-          const Expanded(
-            child: Text(
-              'Import calibration?',
-              style: TextStyle(fontWeight: FontWeight.w800),
+          if (run.name.isEmpty) ...[
+            const SizedBox(height: 8),
+            Text(
+              'This file has no name. Enter one before importing.',
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: scheme.onSurfaceVariant,
+              ),
+            ),
+          ],
+          const SizedBox(height: 14),
+          ClinicalDialogInfoCard(
+            rows: [
+              if (run.name.isNotEmpty)
+                ClinicalDialogInfoRow(label: 'Name', value: run.name),
+              ClinicalDialogInfoRow(label: 'Headphones', value: headphones),
+              ClinicalDialogInfoRow(label: 'Phone model', value: phoneModel),
+              ClinicalDialogInfoRow(
+                label: 'Phone volume',
+                value: '$volumePercent%',
+                highlight: true,
+              ),
+              ClinicalDialogInfoRow(
+                label: 'Readings',
+                value: '${run.readings.length}/${run.totalCount}',
+              ),
+              ClinicalDialogInfoRow(
+                label: 'Created',
+                value: recordTime(run.createdAt),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Text(
+            'This adds the file to history without replacing the current draft or changing the default. A matching saved timestamp updates that history record.',
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: scheme.onSurfaceVariant,
+              height: 1.4,
             ),
           ),
         ],
       ),
-      content: SingleChildScrollView(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            TextField(
-              controller: _name,
-              textCapitalization: TextCapitalization.sentences,
-              decoration: const InputDecoration(labelText: 'Name'),
-              onChanged: (_) => setState(() {}),
-            ),
-            if (run.name.isEmpty) ...[
-              const SizedBox(height: 8),
-              Text(
-                'This file has no name. Enter one before importing.',
-                style: theme.textTheme.bodySmall,
-              ),
-            ],
-            const SizedBox(height: 12),
-            Container(
-              padding: const EdgeInsets.all(14),
-              decoration: BoxDecoration(
-                color: scheme.surfaceContainerLow,
-                borderRadius: BorderRadius.circular(14),
-                border: Border.all(
-                  color: scheme.outlineVariant.withValues(alpha: 0.65),
-                ),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  if (run.name.isNotEmpty) ...[
-                    _DialogDetailRow(
-                      icon: Icons.label_outline,
-                      label: 'Name',
-                      value: run.name,
-                    ),
-                    const SizedBox(height: 8),
-                  ],
-                  _DialogDetailRow(
-                    icon: Icons.headphones_rounded,
-                    label: 'Headphones',
-                    value: headphones,
-                  ),
-                  const SizedBox(height: 8),
-                  _DialogDetailRow(
-                    icon: Icons.smartphone_rounded,
-                    label: 'Phone model',
-                    value: phoneModel,
-                  ),
-                  const SizedBox(height: 8),
-                  _DialogDetailRow(
-                    icon: Icons.volume_up_rounded,
-                    label: 'Phone volume',
-                    value: '$volumePercent%',
-                  ),
-                  const SizedBox(height: 8),
-                  _DialogDetailRow(
-                    icon: Icons.analytics_outlined,
-                    label: 'Readings',
-                    value: '${run.readings.length}/${run.totalCount}',
-                  ),
-                  const SizedBox(height: 8),
-                  _DialogDetailRow(
-                    icon: Icons.schedule_rounded,
-                    label: 'Created',
-                    value: recordTime(run.createdAt),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 12),
-            Text(
-              'This adds the file to history without replacing the current draft or changing the default. A matching saved timestamp updates that history record.',
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: scheme.onSurfaceVariant,
-                height: 1.4,
-              ),
-            ),
-          ],
-        ),
-      ),
       actions: [
-        TextButton(
+        ClinicalDialogButton.secondary(
+          context: context,
+          label: 'Cancel',
           onPressed: () => Navigator.pop(context),
-          child: const Text('Cancel'),
         ),
-        FilledButton(
+        ClinicalDialogButton.primary(
+          context: context,
+          label: 'Import',
           onPressed: _name.text.trim().isEmpty
               ? null
               : () => Navigator.pop(context, _name.text.trim()),
-          child: const Text('Import'),
-        ),
-      ],
-    );
-  }
-}
-
-class _DialogDetailRow extends StatelessWidget {
-  const _DialogDetailRow({
-    required this.icon,
-    required this.label,
-    required this.value,
-  });
-
-  final IconData icon;
-  final String label;
-  final String value;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Icon(icon, size: 16, color: scheme.onSurfaceVariant),
-        const SizedBox(width: 8),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                label,
-                style: theme.textTheme.labelSmall?.copyWith(
-                  color: scheme.onSurfaceVariant,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-              Text(
-                value,
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: scheme.onSurface,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-            ],
-          ),
         ),
       ],
     );
@@ -585,7 +494,7 @@ class _CalibrationRecordSheetState extends State<CalibrationRecordSheet> {
                         _MetadataRow(
                           label: 'Phone media volume',
                           value:
-                              '${(run.mediaVolume * 100).toStringAsFixed(1)}%',
+                              '${(run.mediaVolume * 100).toStringAsFixed(2)}%',
                         ),
                         _MetadataRow(
                           label: 'Recorded points',
@@ -746,8 +655,11 @@ class _CalibrationRenameDialogState extends State<CalibrationRenameDialog> {
   }
 
   @override
-  Widget build(BuildContext context) => AlertDialog(
-    title: const Text('Rename'),
+  Widget build(BuildContext context) => ClinicalDialog(
+    icon: Icons.edit_outlined,
+    showCloseButton: true,
+    title: 'Rename',
+    subtitle: 'Update the display name for this calibration run.',
     content: TextField(
       controller: _controller,
       autofocus: true,
@@ -763,15 +675,17 @@ class _CalibrationRenameDialogState extends State<CalibrationRenameDialog> {
       },
     ),
     actions: [
-      TextButton(
+      ClinicalDialogButton.secondary(
+        context: context,
+        label: 'Cancel',
         onPressed: () => Navigator.pop(context),
-        child: const Text('Cancel'),
       ),
-      FilledButton(
+      ClinicalDialogButton.primary(
+        context: context,
+        label: 'Save',
         onPressed: _controller.text.trim().isEmpty
             ? null
             : () => Navigator.pop(context, _controller.text.trim()),
-        child: const Text('Save'),
       ),
     ],
   );

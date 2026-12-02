@@ -25,13 +25,14 @@ class DatabaseHelper {
     );
   }
 
-  Future<void> insertTest(Map<String, dynamic> testMap) async {
+  Future<int> insertTest(Map<String, dynamic> testMap) async {
     final db = await database;
-    await db.insert('history', {
-      'date': testMap['date'],
-      'type': testMap['type'],
-      'score': testMap['score'] ?? 0,
-      'full_data': jsonEncode(testMap),
+    final stored = Map<String, dynamic>.of(testMap)..remove('_dbId');
+    return db.insert('history', {
+      'date': stored['date'],
+      'type': stored['type'],
+      'score': stored['score'] ?? 0,
+      'full_data': jsonEncode(stored),
     }, conflictAlgorithm: ConflictAlgorithm.replace);
   }
 
@@ -41,6 +42,17 @@ class DatabaseHelper {
       'history',
       orderBy: 'id DESC',
     );
-    return List.generate(maps.length, (i) => jsonDecode(maps[i]['full_data']));
+    return List.generate(maps.length, (i) {
+      final decoded = Map<String, dynamic>.from(
+        jsonDecode(maps[i]['full_data'] as String) as Map,
+      );
+      decoded['_dbId'] = maps[i]['id'];
+      return decoded;
+    });
+  }
+
+  Future<int> deleteTest(int id) async {
+    final db = await database;
+    return db.delete('history', where: 'id = ?', whereArgs: [id]);
   }
 }

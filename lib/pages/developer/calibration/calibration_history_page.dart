@@ -8,11 +8,12 @@ import 'package:mobile_hearing_app/data/calibration/calibration_history_storage.
 import 'package:mobile_hearing_app/data/calibration/calibration_storage.dart';
 import 'package:mobile_hearing_app/logic/calibration/calibration_history.dart';
 import 'package:mobile_hearing_app/logic/calibration/calibration_run.dart';
-import 'package:mobile_hearing_app/pages/developer/calibration_page.dart';
-import 'package:mobile_hearing_app/widgets/developer/calibration_history_widgets.dart';
-import 'package:mobile_hearing_app/widgets/developer/calibration_restore_dialog.dart';
-import 'package:mobile_hearing_app/widgets/developer/calibration_widgets.dart';
+import 'package:mobile_hearing_app/pages/developer/calibration/calibration_page.dart';
+import 'package:mobile_hearing_app/widgets/developer/calibration/calibration_history_widgets.dart';
+import 'package:mobile_hearing_app/widgets/developer/calibration/calibration_restore_dialog.dart';
+import 'package:mobile_hearing_app/widgets/developer/calibration/calibration_widgets.dart';
 import 'package:mobile_hearing_app/widgets/developer/developer_settings_widgets.dart';
+import 'package:mobile_hearing_app/widgets/shared/clinical_dialog.dart';
 import 'package:mobile_hearing_app/widgets/shared/clinical_ui_components.dart';
 
 class CalibrationHistoryPage extends StatefulWidget {
@@ -131,22 +132,24 @@ class _CalibrationHistoryPageState extends State<CalibrationHistoryPage> {
   Future<void> _delete(String id, CalibrationRun run) async {
     final confirmed = await showDialog<bool>(
       context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Delete calibration record?'),
-        content: Text(
-          '${run.equipment['Headphones and connection'] ?? 'This run'}\n\nThis removes the saved history record.${_history?.defaultId == id ? ' Its default selection will also be cleared.' : ''} The current draft and exported Excel files are kept.',
-        ),
+      builder: (dialogContext) => ClinicalDialog(
+        centered: true,
+        tone: ClinicalDialogTone.danger,
+        icon: Icons.delete_outline_rounded,
+        title: 'Delete calibration record?',
+        subtitle:
+            '${run.equipment['Headphones and connection'] ?? 'This run'}\n\nThis removes the saved history record.${_history?.defaultId == id ? ' Its default selection will also be cleared.' : ''} The current draft and exported Excel files are kept.',
         actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text('Cancel'),
+          ClinicalDialogButton.secondary(
+            context: dialogContext,
+            label: 'Cancel',
+            onPressed: () => Navigator.pop(dialogContext, false),
           ),
-          TextButton(
-            onPressed: () => Navigator.pop(context, true),
-            style: TextButton.styleFrom(
-              foregroundColor: Theme.of(context).colorScheme.error,
-            ),
-            child: const Text('Delete'),
+          ClinicalDialogButton.primary(
+            context: dialogContext,
+            label: 'Delete',
+            tone: ClinicalDialogTone.danger,
+            onPressed: () => Navigator.pop(dialogContext, true),
           ),
         ],
       ),

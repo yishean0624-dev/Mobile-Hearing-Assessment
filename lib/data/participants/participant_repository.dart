@@ -51,4 +51,17 @@ class ParticipantRepository {
     );
     if (!saved) throw StateError('Participant details could not be saved.');
   }
+
+  Future<void> delete(String id) async {
+    // Read first: never overwrite a malformed/unsupported existing list.
+    final profiles = await load();
+    final before = profiles.length;
+    profiles.removeWhere((item) => item.id == id);
+    if (profiles.length == before) return;
+    final saved = await preferences.setString(
+      storageKey,
+      jsonEncode(profiles.map((item) => item.toJson()).toList()),
+    );
+    if (!saved) throw StateError('Participant could not be deleted.');
+  }
 }
