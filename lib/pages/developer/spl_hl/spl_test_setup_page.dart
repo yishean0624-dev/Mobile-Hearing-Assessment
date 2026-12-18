@@ -154,8 +154,7 @@ class _SplTestSetupPageState extends State<SplTestSetupPage>
           _calibration = null;
           _calibrationError = errorMessage(
             e,
-            fallback:
-                'Calibration or test history could not load. Retry before starting.',
+            fallback: 'Calibration or test history could not load. Retry before starting.',
           );
         });
       }
@@ -198,8 +197,7 @@ class _SplTestSetupPageState extends State<SplTestSetupPage>
         verified = false;
         verifyError = errorMessage(
           e,
-          fallback:
-              'This device or audio pack does not match the default calibration.',
+          fallback: 'This device or audio pack does not match the default calibration.',
         );
       }
       final issue = await _device.check(_candidate!, checkVolume: false);
@@ -227,8 +225,7 @@ class _SplTestSetupPageState extends State<SplTestSetupPage>
       if (mounted && _step == 2) {
         setState(() {
           _headphonesMatched = false;
-          _deviceError =
-              'Unable to check connected headphones. Check the connection and retry.';
+          _deviceError = 'Unable to check connected headphones. Check the connection and retry.';
         });
       }
     } finally {
@@ -284,7 +281,9 @@ class _SplTestSetupPageState extends State<SplTestSetupPage>
                         issue: session.issue,
                         targetVolume: session.test.calibration.mediaVolume,
                         recordedHeadphones:
-                            session.test.calibration
+                            session
+                                .test
+                                .calibration
                                 .equipment['Headphones and connection'] ??
                             'Recorded headphones',
                         restoringVolume: session.busy,
@@ -405,7 +404,8 @@ class _SplTestSetupPageState extends State<SplTestSetupPage>
         } catch (_) {
           if (mounted) {
             setState(
-              () => _profileError = 'Unable to save participant profile. Retry.',
+              () =>
+                  _profileError = 'Unable to save participant profile. Retry.',
             );
           }
           return;
@@ -470,8 +470,7 @@ class _SplTestSetupPageState extends State<SplTestSetupPage>
           setState(
             () => _deviceError = errorMessage(
               e,
-              fallback:
-                  'Headphones or volume could not be checked. Reconnect and retry.',
+              fallback: 'Headphones or volume could not be checked. Reconnect and retry.',
             ),
           );
         }
@@ -481,14 +480,23 @@ class _SplTestSetupPageState extends State<SplTestSetupPage>
     }
   }
 
+  bool get _soundCheckReady =>
+      _foreground &&
+      _practice?.practiceReady == true &&
+      !_practice!.busy &&
+      _practice!.issue == SplDeviceIssue.none;
+
   Future<void> _start() async {
-    if (_busy || _practice?.practiceReady != true || _practice!.playing) return;
+    if (_busy || !_soundCheckReady) return;
     setState(() {
       _busy = true;
       _startError = null;
     });
     try {
+      await _practice!.stop();
+      if (!mounted || !_soundCheckReady) return;
       final issue = await _device.check(_candidate!);
+      if (!mounted || !_soundCheckReady) return;
       if (issue != SplDeviceIssue.none) {
         _practice!.practiceReady = false;
         _practice!.issue = issue;
@@ -507,8 +515,7 @@ class _SplTestSetupPageState extends State<SplTestSetupPage>
       await Navigator.push(
         context,
         MaterialPageRoute<void>(
-          builder: (_) =>
-              SplTestPage(test: _candidate!, device: widget.device),
+          builder: (_) => SplTestPage(test: _candidate!, device: widget.device),
         ),
       );
       if (mounted) {
@@ -611,8 +618,8 @@ class _SplTestSetupPageState extends State<SplTestSetupPage>
     final headphones =
         cal.equipment['Headphones and connection'] ?? 'Headphones not recorded';
     final audioPack = cal.equipment['Audio pack identifier'] ?? 'Not recorded';
-    final measuringEquipment =
-        (cal.equipment['Measuring equipment'] ?? '').trim();
+    final measuringEquipment = (cal.equipment['Measuring equipment'] ?? '')
+        .trim();
 
     showDialog<void>(
       context: context,
@@ -620,7 +627,7 @@ class _SplTestSetupPageState extends State<SplTestSetupPage>
         icon: Icons.tune_rounded,
         showCloseButton: true,
         title: calName,
-        subtitle: 'Active lab calibration for this SPL–HL test',
+        subtitle: 'Active lab calibration for this SPL – HL test',
         content: ClinicalDialogInfoCard(
           rows: [
             ClinicalDialogInfoRow(
@@ -693,25 +700,12 @@ class _SplTestSetupPageState extends State<SplTestSetupPage>
                 ),
                 const SizedBox(width: 14),
                 Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Resuming saved test',
-                        style: theme.textTheme.titleMedium?.copyWith(
-                          fontWeight: FontWeight.w800,
-                          letterSpacing: -0.2,
-                        ),
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        'Complete the setup checks to resume from the next unfinished frequency.',
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          color: scheme.onSurfaceVariant,
-                          height: 1.38,
-                        ),
-                      ),
-                    ],
+                  child: Text(
+                    'Resuming saved test',
+                    style: theme.textTheme.titleMedium?.copyWith(
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: -0.2,
+                    ),
                   ),
                 ),
               ],
@@ -754,16 +748,11 @@ class _SplTestSetupPageState extends State<SplTestSetupPage>
                 ),
               ),
               placeholderTitle: 'Create new participant',
-              placeholderSubtitle: _profiles.isEmpty
-                  ? 'Enter new participant details below'
-                  : 'Tap to search ${_profiles.length} saved profiles',
               placeholderIcon: Icons.person_add_alt_1_rounded,
               sheetTitle: 'Select Participant',
-              searchHint: 'Search by name, age, or gender...',
               itemsHeader: 'SAVED PARTICIPANTS',
               pinnedAction: DropdownPinnedAction(
                 title: 'Create new participant',
-                subtitle: 'Register a new person for this test',
                 icon: Icons.person_add_alt_1_rounded,
                 isSelected: _selectedProfile == null,
               ),
@@ -1009,9 +998,7 @@ class _SplTestSetupPageState extends State<SplTestSetupPage>
                     : hasOtherDevices
                     ? 'CONNECT RECORDED HEADPHONES'
                     : 'WAITING FOR HEADPHONES',
-                icon: ready
-                    ? Icons.check_circle_rounded
-                    : Icons.sync_rounded,
+                icon: ready ? Icons.check_circle_rounded : Icons.sync_rounded,
                 bg: ready
                     ? clinical.standardModeContainer
                     : hasOtherDevices
@@ -1040,9 +1027,7 @@ class _SplTestSetupPageState extends State<SplTestSetupPage>
                   ),
                 ),
                 child: Icon(
-                  ready
-                      ? Icons.headphones_rounded
-                      : Icons.headphones_outlined,
+                  ready ? Icons.headphones_rounded : Icons.headphones_outlined,
                   size: 44,
                   color: ready
                       ? clinical.standardMode
@@ -1202,6 +1187,7 @@ class _SplTestSetupPageState extends State<SplTestSetupPage>
     final session = _practice!;
     final isPlaying = session.playing;
     final canPlay =
+        !_busy &&
         !session.busy &&
         !session.playing &&
         session.issue == SplDeviceIssue.none;
@@ -1212,19 +1198,10 @@ class _SplTestSetupPageState extends State<SplTestSetupPage>
         ? 'Ready'
         : '${SplTestSession.soundCheckFrequency} Hz';
 
-    final listeningPrompt = isPlaying
-        ? 'Playing Tone...'
-        : session.practiceReady
-        ? 'Sample finished. Tap Start Test when you are ready.'
-        : 'Tap Play sample to test if you can hear the tone in both ears.';
-
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        SectionHeader(
-          title: 'SOUND CHECK',
-          accentColor: scheme.secondary,
-        ),
+        SectionHeader(title: 'SOUND CHECK', accentColor: scheme.secondary),
         const SizedBox(height: 10),
         AccentCard(
           accentGradient: clinical.brandGradient,
@@ -1258,14 +1235,6 @@ class _SplTestSetupPageState extends State<SplTestSetupPage>
                   ),
                 ],
               ),
-              const SizedBox(height: 10),
-              Text(
-                'Play the sample tone to confirm you can hear sound through both ears before starting the test.',
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: scheme.onSurfaceVariant,
-                  height: 1.4,
-                ),
-              ),
               const SizedBox(height: 18),
 
               Center(
@@ -1273,23 +1242,6 @@ class _SplTestSetupPageState extends State<SplTestSetupPage>
                   playing: isPlaying,
                   highlighted: session.practiceReady,
                   size: 132,
-                ),
-              ),
-              const SizedBox(height: 10),
-              AnimatedSwitcher(
-                duration: const Duration(milliseconds: 220),
-                switchInCurve: Curves.easeOutCubic,
-                switchOutCurve: Curves.easeInCubic,
-                child: Text(
-                  listeningPrompt,
-                  key: ValueKey(listeningPrompt),
-                  textAlign: TextAlign.center,
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: isPlaying || session.practiceReady
-                        ? scheme.onSurface
-                        : scheme.onSurfaceVariant,
-                    fontWeight: FontWeight.w600,
-                  ),
                 ),
               ),
               const SizedBox(height: 16),
@@ -1319,7 +1271,7 @@ class _SplTestSetupPageState extends State<SplTestSetupPage>
 
         const SizedBox(height: 24),
         GradientActionButton(
-          enabled: !_busy && !isPlaying && session.practiceReady,
+          enabled: !_busy && _soundCheckReady,
           loading: _busy,
           label: 'Start Test',
           icon: Icons.arrow_forward_rounded,
@@ -1348,7 +1300,7 @@ class _SplTestSetupPageState extends State<SplTestSetupPage>
         if (!didPop) _back();
       },
       child: SplPage(
-        title: 'SPL–HL Test Setup',
+        title: 'SPL – HL Test Setup',
         onBack: _back,
         scrollController: _scrollController,
         actions: [
@@ -1369,10 +1321,7 @@ class _SplTestSetupPageState extends State<SplTestSetupPage>
             ? scheme.errorContainer.withValues(alpha: 0.32)
             : scheme.surface,
         children: [
-          SetupProgress(
-            step: _step + 1,
-            label: labels[_step],
-          ),
+          SetupProgress(step: _step + 1, label: labels[_step]),
           const SizedBox(height: 16),
           if (_loading) ...[
             ClipRRect(

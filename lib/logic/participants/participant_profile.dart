@@ -53,6 +53,8 @@ class ParticipantProfile {
   final DateTime? updatedAt;
 
   final String id;
+  String get shortId =>
+      id.length <= 6 ? 'ID $id' : 'ID ending ${id.substring(id.length - 6)}';
   final String name;
   final ParticipantGender gender;
   final int age;

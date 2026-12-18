@@ -1,3 +1,4 @@
+import 'package:mobile_hearing_app/logic/assessment_shared/assessment_score.dart';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:mobile_hearing_app/app/theme/app_theme.dart';
@@ -149,8 +150,8 @@ class _DeveloperAssessmentHistoryPageState
     } catch (_) {
       if (mounted) {
         setState(
-          () => _error =
-              'Unable to delete this assessment record. Please retry.',
+          () =>
+              _error = 'Unable to delete this assessment record. Please retry.',
         );
       }
     } finally {
@@ -191,17 +192,6 @@ class _DeveloperAssessmentHistoryPageState
               color: scheme.onSurface,
             ),
           ),
-          const SizedBox(height: 6),
-          Text(
-            hasQuery
-                ? 'Try searching by a different participant name, test type, or date.'
-                : 'Completed Standard Audiometry and FS Test Battery records will appear here for developer inspection and deletion.',
-            textAlign: TextAlign.center,
-            style: theme.textTheme.bodySmall?.copyWith(
-              color: scheme.onSurfaceVariant,
-              height: 1.4,
-            ),
-          ),
         ],
       ),
     );
@@ -217,7 +207,7 @@ class _DeveloperAssessmentHistoryPageState
     final profile = _profileFor(record);
     final name = _nameFor(record);
     final timeLabel = _formattedTime(record);
-    final statusText = record['status']?.toString().trim();
+    final statusText = isFs ? record['status']?.toString().trim() : null;
 
     final accentGradient = isFs
         ? LinearGradient(
@@ -303,6 +293,7 @@ class _DeveloperAssessmentHistoryPageState
                         children: [
                           StatusTag(
                             label: _typeLabel(record),
+                            allowWrap: true,
                             icon: isFs
                                 ? Icons.analytics_outlined
                                 : Icons.graphic_eq_rounded,
@@ -311,7 +302,8 @@ class _DeveloperAssessmentHistoryPageState
                           ),
                           MetaTag(
                             icon: Icons.speed_rounded,
-                            label: 'Score: ${record['score'] ?? 0}',
+                            label: assessmentScoreLabel(record),
+                            allowWrap: true,
                           ),
                           if (statusText != null && statusText.isNotEmpty)
                             MetaTag(
@@ -379,7 +371,7 @@ class _DeveloperAssessmentHistoryPageState
                     controller: _searchController,
                     onChanged: (_) => setState(() {}),
                     decoration: InputDecoration(
-                      hintText: 'Search participant, test type, or date',
+                      labelText: 'Search',
                       prefixIcon: const Icon(Icons.search_rounded),
                       suffixIcon: hasQuery
                           ? IconButton(
@@ -395,20 +387,15 @@ class _DeveloperAssessmentHistoryPageState
                   ),
                   const SizedBox(height: 16),
                 ],
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    SectionHeader(
-                      title: 'SAVED ASSESSMENTS',
-                      accentColor: clinical.standardMode,
-                    ),
-                    StatusTag(
-                      label:
-                          '${records.length} ${records.length == 1 ? 'record' : 'records'}',
-                      bg: clinical.standardModeContainer,
-                      fg: clinical.onStandardModeContainer,
-                    ),
-                  ],
+                SectionHeader(
+                  title: 'SAVED ASSESSMENTS',
+                  accentColor: clinical.standardMode,
+                  trailing: StatusTag(
+                    label:
+                        '${records.length} ${records.length == 1 ? 'record' : 'records'}',
+                    bg: clinical.standardModeContainer,
+                    fg: clinical.onStandardModeContainer,
+                  ),
                 ),
                 const SizedBox(height: 10),
                 if (records.isEmpty)

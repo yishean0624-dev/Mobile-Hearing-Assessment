@@ -33,7 +33,6 @@ class SplTestSession extends ChangeNotifier {
       if (_closed || !playing) return;
       playing = false;
       if (practice) {
-        practiceReady = true;
         _notify();
         return;
       }
@@ -222,6 +221,11 @@ class SplTestSession extends ChangeNotifier {
       if (!ok || request != _request) {
         playing = false;
         canRespond = false;
+      } else if (practice &&
+          _foreground &&
+          !_closed &&
+          issue == SplDeviceIssue.none) {
+        practiceReady = true;
       }
     } catch (e) {
       playing = false;
@@ -240,11 +244,12 @@ class SplTestSession extends ChangeNotifier {
     ++_request;
     playing = false;
     canRespond = false;
-    practiceReady = false;
+    // Manual Stop keeps a started check valid. Interruptions clear it first.
     _notify();
     try {
       await _audio.stop();
     } catch (_) {
+      practiceReady = false;
       error = 'Audio could not stop. Leave the test and check the device.';
     }
     _notify();

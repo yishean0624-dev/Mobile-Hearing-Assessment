@@ -3,7 +3,7 @@ import 'dart:convert';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:mobile_hearing_app/logic/participants/participant_profile.dart';
 
-/// Device-local participant profiles dedicated to the SPL–HL research workflow.
+/// Device-local participant profiles dedicated to the SPL – HL research workflow.
 /// Kept completely separate from regular assessment participants.
 class SplParticipantRepository {
   SplParticipantRepository(this.preferences);
@@ -16,11 +16,11 @@ class SplParticipantRepository {
     if (stored == null) return [];
     final decoded = jsonDecode(stored);
     if (decoded is! List) {
-      throw const FormatException('Invalid saved SPL–HL participant list.');
+      throw const FormatException('Invalid saved SPL – HL participant list.');
     }
     return decoded.map((entry) {
       if (entry is! Map) {
-        throw const FormatException('Invalid saved SPL–HL participant.');
+        throw const FormatException('Invalid saved SPL – HL participant.');
       }
       return ParticipantProfile.fromJson(Map<String, dynamic>.from(entry));
     }).toList();
@@ -50,7 +50,7 @@ class SplParticipantRepository {
       jsonEncode(profiles.map((item) => item.toJson()).toList()),
     );
     if (!saved) {
-      throw StateError('SPL–HL participant details could not be saved.');
+      throw StateError('SPL – HL participant details could not be saved.');
     }
   }
 
@@ -65,7 +65,7 @@ class SplParticipantRepository {
       jsonEncode(profiles.map((item) => item.toJson()).toList()),
     );
     if (!saved) {
-      throw StateError('SPL–HL participant could not be deleted.');
+      throw StateError('SPL – HL participant could not be deleted.');
     }
   }
 }

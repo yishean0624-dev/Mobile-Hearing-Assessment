@@ -41,7 +41,7 @@ class CalibrationSession extends ChangeNotifier {
     if (!_closed) notifyListeners();
   }
 
-  Future<void> validateSetup() async {
+  Future<double> validateSetup() async {
     if (audioPackError != null) throw UserMessage(audioPackError!);
     if (!await DeviceAudio.connected()) {
       throw const UserMessage('Connect your headphones.');
@@ -56,22 +56,24 @@ class CalibrationSession extends ChangeNotifier {
         'Phone volume changed. Restore it to ${(mediaVolume! * 100).round()}% before continuing.',
       );
     }
+    return volume;
   }
 
   Future<void> _check() async {
     if (!playing || _checking || _closed) return;
+    final request = _request;
     _checking = true;
     try {
       await validateSetup();
     } catch (e) {
-      await stop();
+      if (_closed || request != _request) return;
       played = false;
       error = errorMessage(
         e,
         fallback:
             'Headphone connection or volume could not be checked. Try again.',
       );
-      _changed();
+      await stop();
     } finally {
       _checking = false;
     }
@@ -90,7 +92,9 @@ class CalibrationSession extends ChangeNotifier {
   }
 
   Future<void> playOutputCheck(int frequency) => play(
-    CalibrationRun.frequencies.indexOf(frequency) * 10 + 9,
+    CalibrationLayout.current.firstIndex('Left', frequency) +
+        CalibrationLayout.levels -
+        1,
     bothEars: true,
   );
 
@@ -101,7 +105,11 @@ class CalibrationSession extends ChangeNotifier {
     _changed();
     try {
       await validateSetup();
-      final file = CalibrationRun.file(index);
+      const layout = CalibrationLayout.current;
+      if (index < 0 || index >= layout.toneCount) {
+        throw const UserMessage('Choose a valid tone measurement.');
+      }
+      final file = 'tone_${layout.frequency(index)}.wav';
       try {
         await rootBundle.load(AssessmentAssets.bundlePath(file));
       } catch (_) {
@@ -113,12 +121,10 @@ class CalibrationSession extends ChangeNotifier {
       final ok = await _audio.run((current) async {
         await _audio.audio.stop();
         if (current()) {
-          // Use the one-shot player for either stimulus. playMask loops and is
-          // reserved for assessment masking, not isolated lab measurements.
           await _audio.audio.playTone(
             file,
             CalibrationRun.volume(index),
-            bothEars ? 0 : (CalibrationRun.ear(index) == 'Left' ? -1 : 1),
+            bothEars ? 0 : (layout.ear(index) == 'Left' ? -1 : 1),
             isCurrent: current,
           );
         }

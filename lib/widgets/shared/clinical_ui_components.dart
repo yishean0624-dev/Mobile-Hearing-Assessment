@@ -48,17 +48,28 @@ class SectionHeader extends StatelessWidget {
     super.key,
     required this.title,
     required this.accentColor,
+    this.trailing,
   });
 
   final String title;
   final Color accentColor;
+  final Widget? trailing;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
 
-    return Row(
+    final label = Text(
+      title,
+      style: theme.textTheme.labelSmall?.copyWith(
+        color: scheme.onSurfaceVariant,
+        fontWeight: FontWeight.w800,
+        letterSpacing: 1.1,
+      ),
+    );
+    final header = Row(
+      mainAxisSize: MainAxisSize.min,
       children: [
         Container(
           width: 3.5,
@@ -69,15 +80,16 @@ class SectionHeader extends StatelessWidget {
           ),
         ),
         const SizedBox(width: 8),
-        Text(
-          title,
-          style: theme.textTheme.labelSmall?.copyWith(
-            color: scheme.onSurfaceVariant,
-            fontWeight: FontWeight.w800,
-            letterSpacing: 1.1,
-          ),
-        ),
+        Flexible(child: label),
       ],
+    );
+    if (trailing == null) return header;
+    return Wrap(
+      alignment: WrapAlignment.spaceBetween,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      spacing: 8,
+      runSpacing: 6,
+      children: [header, trailing!],
     );
   }
 }
@@ -208,8 +220,7 @@ class GradientActionButton extends StatelessWidget {
             Flexible(
               child: Text(
                 label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
+                textAlign: TextAlign.center,
                 style: theme.textTheme.titleSmall?.copyWith(
                   color: enabled ? Colors.white : scheme.onSurfaceVariant,
                   fontWeight: FontWeight.w700,
@@ -657,8 +668,7 @@ class TonePlaybackButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    final palette =
-        theme.extension<ClinicalPalette>() ?? ClinicalPalette.light;
+    final palette = theme.extension<ClinicalPalette>() ?? ClinicalPalette.light;
 
     return FilledButton.icon(
       onPressed: playing ? onStop : (enabled ? onPlay : null),
@@ -676,8 +686,10 @@ class TonePlaybackButton extends StatelessWidget {
       ),
       icon: AnimatedSwitcher(
         duration: const Duration(milliseconds: 200),
-        transitionBuilder: (child, anim) =>
-            ScaleTransition(scale: anim, child: FadeTransition(opacity: anim, child: child)),
+        transitionBuilder: (child, anim) => ScaleTransition(
+          scale: anim,
+          child: FadeTransition(opacity: anim, child: child),
+        ),
         child: Icon(
           playing ? stopIcon : playIcon,
           key: ValueKey(playing ? stopIcon : playIcon),
@@ -702,9 +714,11 @@ class StatusTag extends StatelessWidget {
     required this.bg,
     required this.fg,
     this.icon,
+    this.allowWrap = false,
   });
 
   final String label;
+  final bool allowWrap;
   final Color bg;
   final Color fg;
   final IconData? icon;
@@ -727,8 +741,10 @@ class StatusTag extends StatelessWidget {
           Flexible(
             child: Text(
               label,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
+              maxLines: allowWrap ? null : 1,
+              overflow: allowWrap
+                  ? TextOverflow.visible
+                  : TextOverflow.ellipsis,
               style: Theme.of(context).textTheme.labelSmall?.copyWith(
                 color: fg,
                 fontWeight: FontWeight.w700,
@@ -743,10 +759,16 @@ class StatusTag extends StatelessWidget {
 }
 
 class MetaTag extends StatelessWidget {
-  const MetaTag({super.key, required this.icon, required this.label});
+  const MetaTag({
+    super.key,
+    required this.icon,
+    required this.label,
+    this.allowWrap = false,
+  });
 
   final IconData icon;
   final String label;
+  final bool allowWrap;
 
   @override
   Widget build(BuildContext context) {
@@ -767,8 +789,10 @@ class MetaTag extends StatelessWidget {
           Flexible(
             child: Text(
               label,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
+              maxLines: allowWrap ? null : 1,
+              overflow: allowWrap
+                  ? TextOverflow.visible
+                  : TextOverflow.ellipsis,
               style: theme.textTheme.labelMedium?.copyWith(
                 color: scheme.onSurfaceVariant,
                 fontWeight: FontWeight.w600,
@@ -853,8 +877,7 @@ class SimulationBanner extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final palette =
-        theme.extension<ClinicalPalette>() ?? ClinicalPalette.light;
+    final palette = theme.extension<ClinicalPalette>() ?? ClinicalPalette.light;
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),

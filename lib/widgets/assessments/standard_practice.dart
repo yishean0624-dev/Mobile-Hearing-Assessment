@@ -1,10 +1,8 @@
-import 'dart:async';
-import 'dart:ui';
-
 import 'package:flutter/material.dart';
-import 'package:tutorial_coach_mark/tutorial_coach_mark.dart';
+import 'package:mobile_hearing_app/widgets/assessments/listening_layout.dart';
 
 import 'package:mobile_hearing_app/app/theme/app_theme.dart';
+import 'package:mobile_hearing_app/widgets/assessments/practice_tour_button.dart';
 import 'package:mobile_hearing_app/widgets/shared/clinical_ui_components.dart';
 
 class StandardPractice extends StatefulWidget {
@@ -38,205 +36,9 @@ class _StandardPracticeState extends State<StandardPractice> {
   final GlobalKey _responseKey = GlobalKey();
   final GlobalKey _startTestKey = GlobalKey();
 
-  TutorialCoachMark? _coachMark;
-  bool _tourScheduled = false;
-  Timer? _tourTimer;
-  Animation<double>? _routeAnimation;
-  void Function(AnimationStatus)? _routeStatusListener;
-
-  @override
-  void initState() {
-    super.initState();
-    if (widget.enableAutoTour) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        _scheduleTourAfterTransition();
-      });
-    }
-  }
-
-  @override
-  void dispose() {
-    _tourTimer?.cancel();
-    _tourTimer = null;
-    if (_routeAnimation != null && _routeStatusListener != null) {
-      _routeAnimation!.removeStatusListener(_routeStatusListener!);
-    }
-    _routeAnimation = null;
-    _routeStatusListener = null;
-    if (_coachMark?.isShowing ?? false) {
-      _coachMark?.removeOverlayEntry();
-    }
-    _coachMark = null;
-    super.dispose();
-  }
-
-  void _scheduleTourAfterTransition() {
-    if (!mounted || _tourScheduled) return;
-    final routeAnim = ModalRoute.of(context)?.animation;
-    if (routeAnim == null || routeAnim.status == AnimationStatus.completed) {
-      _triggerAutoTour();
-      return;
-    }
-    _routeAnimation = routeAnim;
-    _routeStatusListener = (status) {
-      if (status == AnimationStatus.completed) {
-        routeAnim.removeStatusListener(_routeStatusListener!);
-        _routeAnimation = null;
-        _routeStatusListener = null;
-        _tourTimer?.cancel();
-        _tourTimer = Timer(const Duration(milliseconds: 80), () {
-          if (mounted) _triggerAutoTour();
-        });
-      }
-    };
-    routeAnim.addStatusListener(_routeStatusListener!);
-  }
-
-  void _triggerAutoTour() {
-    if (!mounted || _tourScheduled) return;
-    _tourScheduled = true;
-    _showSpotlightTour();
-  }
-
-  Future<void> _ensureTargetVisible(GlobalKey? key) async {
-    final targetContext = key?.currentContext;
-    if (targetContext == null || !targetContext.mounted) return;
-
-    final renderObject = targetContext.findRenderObject();
-    if (renderObject is RenderBox && renderObject.hasSize) {
-      final media = MediaQuery.of(context);
-      final viewportHeight = media.size.height;
-      final top = renderObject.localToGlobal(Offset.zero).dy;
-      final bottom = top + renderObject.size.height;
-      final topComfortMargin = media.padding.top + 290.0;
-      final bottomComfortMargin = media.padding.bottom + 36.0;
-      if (top >= topComfortMargin &&
-          bottom <= viewportHeight - bottomComfortMargin) {
-        return;
-      }
-    }
-
-    await Scrollable.ensureVisible(
-      targetContext,
-      duration: const Duration(milliseconds: 240),
-      curve: Curves.easeInOutCubic,
-      alignment: 0.75,
-    );
-  }
-
-  void _showSpotlightTour() {
-    if (!mounted) return;
-    if (_coachMark?.isShowing ?? false) return;
-
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-    final palette = theme.extension<ClinicalPalette>() ?? ClinicalPalette.light;
-    final targets = _buildTourTargets(palette);
-
-    _coachMark = TutorialCoachMark(
-      targets: targets,
-      colorShadow: scheme.scrim,
-      opacityShadow: 0.72,
-      paddingFocus: 10,
-      hideSkip: true,
-      pulseEnable: false,
-      focusAnimationDuration: const Duration(milliseconds: 420),
-      unFocusAnimationDuration: const Duration(milliseconds: 220),
-      imageFilter: ImageFilter.blur(sigmaX: 3.5, sigmaY: 3.5),
-      beforeFocus: (target) async {
-        await _ensureTargetVisible(target.keyTarget);
-      },
-      onSkip: () => true,
-    )..show(context: context);
-  }
-
-  List<TargetFocus> _buildTourTargets(ClinicalPalette palette) {
-    final highlightBorder = BorderSide(
-      color: palette.standardMode.withValues(alpha: 0.9),
-      width: 2.2,
-    );
-    return [
-      _buildTarget(
-        identify: 'play_sample',
-        keyTarget: _playSampleKey,
-        stepIndex: 0,
-        totalSteps: 3,
-        icon: Icons.play_circle_outline_rounded,
-        title: 'Play a sample tone',
-        description:
-            'Tap here to play a short practice beep through your headphones. You can stop or replay it as many times as you like.',
-        align: ContentAlign.top,
-        borderSide: highlightBorder,
-      ),
-      _buildTarget(
-        identify: 'response_buttons',
-        keyTarget: _responseKey,
-        stepIndex: 1,
-        totalSteps: 3,
-        icon: Icons.touch_app_rounded,
-        title: 'Answer Yes or No',
-        description:
-            'Tap Yes if you heard the tone—even if it was faint—or No if you did not hear it. Practice answers are never saved.',
-        align: ContentAlign.top,
-        borderSide: highlightBorder,
-      ),
-      _buildTarget(
-        identify: 'start_test',
-        keyTarget: _startTestKey,
-        stepIndex: 2,
-        totalSteps: 3,
-        icon: Icons.arrow_forward_rounded,
-        title: 'Start the hearing test',
-        description:
-            'Once you feel comfortable listening and responding, tap here to begin your actual Standard Audiometry assessment.',
-        align: ContentAlign.top,
-        borderSide: highlightBorder,
-      ),
-    ];
-  }
-
-  TargetFocus _buildTarget({
-    required String identify,
-    required GlobalKey keyTarget,
-    required int stepIndex,
-    required int totalSteps,
-    required IconData icon,
-    required String title,
-    required String description,
-    required ContentAlign align,
-    required BorderSide borderSide,
-  }) {
-    return TargetFocus(
-      identify: identify,
-      keyTarget: keyTarget,
-      shape: ShapeLightFocus.RRect,
-      radius: 16,
-      borderSide: borderSide,
-      enableOverlayTab: false,
-      enableTargetTab: false,
-      contents: [
-        TargetContent(
-          align: align,
-          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
-          builder: (context, controller) {
-            return _SpotlightCalloutCard(
-              stepIndex: stepIndex,
-              totalSteps: totalSteps,
-              icon: icon,
-              title: title,
-              description: description,
-              onSkip: controller.skip,
-              onBack: stepIndex > 0 ? controller.previous : null,
-              onNext: controller.next,
-            );
-          },
-        ),
-      ],
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
+    final layout = ListeningLayout.of(context);
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final palette = theme.extension<ClinicalPalette>() ?? ClinicalPalette.light;
@@ -246,7 +48,9 @@ class _StandardPracticeState extends State<StandardPractice> {
         ? 'Playing Tone...'
         : widget.canAnswer
         ? 'Tone finished. Did you hear it?'
-        : 'Keep your headphones on and tap Play sample.';
+        : widget.ready
+        ? 'Ready'
+        : 'Waiting';
 
     return RepaintBoundary(
       child: Align(
@@ -254,7 +58,7 @@ class _StandardPracticeState extends State<StandardPractice> {
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 480),
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(20, 8, 20, 28),
+            padding: layout.pagePadding,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
@@ -270,104 +74,105 @@ class _StandardPracticeState extends State<StandardPractice> {
                         fg: palette.onStandardModeContainer,
                       ),
                     ),
-                    Tooltip(
-                      message: 'Replay guided tour',
-                      child: IconButton(
-                        onPressed: _showSpotlightTour,
-                        visualDensity: VisualDensity.compact,
-                        icon: Icon(
-                          Icons.help_outline_rounded,
-                          size: 20,
-                          color: scheme.onSurfaceVariant,
+                    PracticeTourButton(
+                      enableAutoTour: widget.enableAutoTour,
+                      steps: [
+                        PracticeTourStep(
+                          target: _playSampleKey,
+                          showBelow: false,
+                          icon: Icons.play_circle_outline_rounded,
+                          title: 'Play a sample tone',
+                          description: 'This is practice. You can replay the sample tone as often as you like.',
                         ),
-                      ),
+                        PracticeTourStep(
+                          target: _responseKey,
+                          icon: Icons.touch_app_rounded,
+                          title: 'Answer Yes or No',
+                          description: 'Answer as soon as the tone starts or after it ends. Tap Yes even for a faint tone, or No if you heard nothing. Practice answers are never saved.',
+                        ),
+                        PracticeTourStep(
+                          target: _startTestKey,
+                          icon: Icons.arrow_forward_rounded,
+                          title: 'Start the hearing test',
+                          description: 'When you’re ready, tap Start Test to leave practice. Each test tone plays only once.',
+                        ),
+                      ],
                     ),
                   ],
                 ),
-                const SizedBox(height: 6),
-                Text(
-                  'Try it before you begin',
-                  style: theme.textTheme.titleLarge?.copyWith(
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: -0.3,
-                  ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  'Practice with the same controls used during the test. Responses here are not saved.',
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: scheme.onSurfaceVariant,
-                    height: 1.4,
-                  ),
-                ),
-                const SizedBox(height: 16),
+                SizedBox(height: layout.gap),
+                const OnePlayNotice(),
+                SizedBox(height: layout.gap),
 
                 // Unified listening & response card (matches real test layout)
                 AccentCard(
                   accentGradient: palette.brandGradient,
-                  padding: const EdgeInsets.all(20),
+                  padding: layout.cardPadding,
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      Row(
-                        children: [
-                          Expanded(
-                            child: Text(
-                              'Listen to the tone',
-                              style: theme.textTheme.titleSmall?.copyWith(
-                                fontWeight: FontWeight.w800,
+                      if (!layout.compact)
+                        Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                'Sample tone',
+                                style: theme.textTheme.titleSmall?.copyWith(
+                                  fontWeight: FontWeight.w800,
+                                ),
                               ),
                             ),
-                          ),
-                          const SizedBox(width: 8),
-                          AnimatedSwitcher(
-                            duration: const Duration(milliseconds: 220),
-                            switchInCurve: Curves.easeOutCubic,
-                            switchOutCurve: Curves.easeInCubic,
-                            child: StatusTag(
-                              key: ValueKey(statusLabel),
-                              label: statusLabel,
-                              bg: widget.playing
-                                  ? scheme.secondaryContainer
-                                  : scheme.surfaceContainerLow,
-                              fg: widget.playing
-                                  ? scheme.onSecondaryContainer
-                                  : scheme.onSurfaceVariant,
+                            const SizedBox(width: 8),
+                            AnimatedSwitcher(
+                              duration: const Duration(milliseconds: 220),
+                              switchInCurve: Curves.easeOutCubic,
+                              switchOutCurve: Curves.easeInCubic,
+                              child: StatusTag(
+                                key: ValueKey(statusLabel),
+                                label: statusLabel,
+                                bg: widget.playing
+                                    ? scheme.secondaryContainer
+                                    : scheme.surfaceContainerLow,
+                                fg: widget.playing
+                                    ? scheme.onSecondaryContainer
+                                    : scheme.onSurfaceVariant,
+                              ),
                             ),
-                          ),
-                        ],
-                      ),
+                          ],
+                        ),
                       if (widget.status != null) ...[
-                        const SizedBox(height: 12),
+                        SizedBox(height: layout.gap),
                         widget.status!,
                       ],
-                      const SizedBox(height: 12),
+                      SizedBox(height: layout.gap),
 
                       // Unified pulsing headphones tone-playing emblem
                       Center(
                         child: TonePlaybackEmblem(
+                          size: layout.emblem,
                           playing: widget.playing,
                           highlighted: widget.canAnswer,
                         ),
                       ),
-                      const SizedBox(height: 10),
-                      AnimatedSwitcher(
-                        duration: const Duration(milliseconds: 220),
-                        switchInCurve: Curves.easeOutCubic,
-                        switchOutCurve: Curves.easeInCubic,
-                        child: Text(
-                          listeningPrompt,
-                          key: ValueKey(listeningPrompt),
-                          textAlign: TextAlign.center,
-                          style: theme.textTheme.bodyMedium?.copyWith(
-                            color: widget.playing || widget.canAnswer
-                                ? scheme.onSurface
-                                : scheme.onSurfaceVariant,
-                            fontWeight: FontWeight.w600,
+                      SizedBox(height: layout.gap),
+                      if (!layout.compact)
+                        AnimatedSwitcher(
+                          duration: const Duration(milliseconds: 220),
+                          switchInCurve: Curves.easeOutCubic,
+                          switchOutCurve: Curves.easeInCubic,
+                          child: Text(
+                            listeningPrompt,
+                            key: ValueKey(listeningPrompt),
+                            textAlign: TextAlign.center,
+                            style: theme.textTheme.bodyMedium?.copyWith(
+                              color: widget.playing || widget.canAnswer
+                                  ? scheme.onSurface
+                                  : scheme.onSurfaceVariant,
+                              fontWeight: FontWeight.w600,
+                            ),
                           ),
                         ),
-                      ),
-                      const SizedBox(height: 16),
+                      SizedBox(height: layout.gap),
                       Container(
                         key: _playSampleKey,
                         child: TonePlaybackButton(
@@ -379,7 +184,7 @@ class _StandardPracticeState extends State<StandardPractice> {
                       ),
 
                       Divider(
-                        height: 28,
+                        height: layout.gap * 2,
                         color: scheme.outlineVariant.withValues(alpha: 0.55),
                       ),
 
@@ -390,15 +195,7 @@ class _StandardPracticeState extends State<StandardPractice> {
                           fontWeight: FontWeight.w800,
                         ),
                       ),
-                      const SizedBox(height: 4),
-                      Text(
-                        'Choose Yes if you heard the tone, even if it was faint.',
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          color: scheme.onSurfaceVariant,
-                          height: 1.35,
-                        ),
-                      ),
-                      const SizedBox(height: 14),
+                      SizedBox(height: layout.gap),
                       Container(
                         key: _responseKey,
                         child: Row(
@@ -442,40 +239,14 @@ class _StandardPracticeState extends State<StandardPractice> {
                         ),
                       ),
                       if (widget.feedback != null) ...[
-                        const SizedBox(height: 14),
+                        SizedBox(height: layout.gap),
                         Semantics(
                           liveRegion: true,
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 14,
-                              vertical: 12,
-                            ),
-                            decoration: BoxDecoration(
-                              color: palette.standardModeContainer.withValues(
-                                alpha: 0.55,
-                              ),
-                              borderRadius: BorderRadius.circular(12),
-                            ),
-                            child: Row(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Icon(
-                                  Icons.check_circle_rounded,
-                                  size: 18,
-                                  color: palette.standardMode,
-                                ),
-                                const SizedBox(width: 10),
-                                Expanded(
-                                  child: Text(
-                                    widget.feedback!,
-                                    style: theme.textTheme.bodySmall?.copyWith(
-                                      color: palette.onStandardModeContainer,
-                                      fontWeight: FontWeight.w600,
-                                      height: 1.4,
-                                    ),
-                                  ),
-                                ),
-                              ],
+                          child: Text(
+                            widget.feedback!,
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: scheme.primary,
+                              fontWeight: FontWeight.w600,
                             ),
                           ),
                         ),
@@ -483,171 +254,19 @@ class _StandardPracticeState extends State<StandardPractice> {
                     ],
                   ),
                 ),
-                const SizedBox(height: 18),
+                SizedBox(height: layout.gap),
 
                 // Primary start action
                 Container(
                   key: _startTestKey,
                   child: GradientActionButton(
                     enabled: widget.ready,
-                    label: "I'm Ready - Start Test",
+                    label: layout.compact
+                        ? "Start Test"
+                        : "I'm Ready - Start Test",
                     icon: Icons.arrow_forward_rounded,
                     onPressed: widget.onStart,
                   ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _SpotlightCalloutCard extends StatelessWidget {
-  const _SpotlightCalloutCard({
-    required this.stepIndex,
-    required this.totalSteps,
-    required this.icon,
-    required this.title,
-    required this.description,
-    required this.onSkip,
-    required this.onNext,
-    this.onBack,
-  });
-
-  final int stepIndex;
-  final int totalSteps;
-  final IconData icon;
-  final String title;
-  final String description;
-  final VoidCallback onSkip;
-  final VoidCallback? onBack;
-  final VoidCallback onNext;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-    final palette = theme.extension<ClinicalPalette>() ?? ClinicalPalette.light;
-    final isLast = stepIndex == totalSteps - 1;
-
-    return TweenAnimationBuilder<double>(
-      key: ValueKey(stepIndex),
-      tween: Tween(begin: 0, end: 1),
-      duration: const Duration(milliseconds: 240),
-      curve: Curves.easeOutCubic,
-      builder: (context, t, child) {
-        return Opacity(
-          opacity: t,
-          child: Transform.translate(
-            offset: Offset(0, (1 - t) * 10),
-            child: child,
-          ),
-        );
-      },
-      child: Material(
-        color: Colors.transparent,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 420),
-          child: Container(
-            padding: const EdgeInsets.all(20),
-            decoration: BoxDecoration(
-              color: scheme.surfaceContainerLowest,
-              borderRadius: BorderRadius.circular(20),
-              border: Border.all(
-                color: scheme.outlineVariant.withValues(alpha: 0.8),
-              ),
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.22),
-                  blurRadius: 24,
-                  offset: const Offset(0, 10),
-                ),
-              ],
-            ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Row(
-                  children: [
-                    Container(
-                      width: 40,
-                      height: 40,
-                      decoration: BoxDecoration(
-                        color: palette.standardModeContainer,
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: Icon(icon, color: palette.standardMode, size: 22),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          StatusTag(
-                            label: 'Step ${stepIndex + 1} of $totalSteps',
-                            bg: palette.standardModeContainer,
-                            fg: palette.onStandardModeContainer,
-                          ),
-                          const SizedBox(height: 4),
-                          Text(
-                            title,
-                            style: theme.textTheme.titleMedium?.copyWith(
-                              fontWeight: FontWeight.w800,
-                              color: scheme.onSurface,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 12),
-                Text(
-                  description,
-                  style: theme.textTheme.bodyMedium?.copyWith(
-                    color: scheme.onSurfaceVariant,
-                    height: 1.45,
-                  ),
-                ),
-                const SizedBox(height: 18),
-                Row(
-                  children: [
-                    TextButton(
-                      onPressed: onSkip,
-                      style: TextButton.styleFrom(
-                        foregroundColor: scheme.onSurfaceVariant,
-                        padding: const EdgeInsets.symmetric(horizontal: 10),
-                      ),
-                      child: const Text('Skip'),
-                    ),
-                    const Spacer(),
-                    OutlinedButton(
-                      onPressed: onBack,
-                      style: OutlinedButton.styleFrom(
-                        minimumSize: const Size(0, 40),
-                        padding: const EdgeInsets.symmetric(horizontal: 14),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(10),
-                        ),
-                      ),
-                      child: const Text('Back'),
-                    ),
-                    const SizedBox(width: 8),
-                    FilledButton(
-                      onPressed: onNext,
-                      style: FilledButton.styleFrom(
-                        minimumSize: const Size(0, 40),
-                        padding: const EdgeInsets.symmetric(horizontal: 16),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(10),
-                        ),
-                      ),
-                      child: Text(isLast ? 'Done' : 'Next'),
-                    ),
-                  ],
                 ),
               ],
             ),

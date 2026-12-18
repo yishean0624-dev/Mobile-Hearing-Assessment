@@ -9,6 +9,7 @@ class EnvironmentNoiseMeter extends StatelessWidget {
   final double progress;
   final String message;
   final bool complete;
+  final bool failed, waiting;
 
   const EnvironmentNoiseMeter({
     super.key,
@@ -17,9 +18,11 @@ class EnvironmentNoiseMeter extends StatelessWidget {
     required this.progress,
     required this.message,
     required this.complete,
+    this.failed = false,
+    this.waiting = false,
   });
 
-  static const double _maxScale = 80.0;
+  double get _maxScale => limit > 80 ? 120.0 : 80.0;
 
   @override
   Widget build(BuildContext context) {
@@ -33,7 +36,9 @@ class EnvironmentNoiseMeter extends StatelessWidget {
 
     final safeColor = clinical.standardMode; // Sky-Azure Blue from logo
     final loudColor = scheme.error;
-    final activeColor = complete
+    final activeColor = failed
+        ? loudColor
+        : complete
         ? safeColor
         : !hasReading
         ? scheme.outline
@@ -41,10 +46,12 @@ class EnvironmentNoiseMeter extends StatelessWidget {
         ? loudColor
         : safeColor;
 
-    final statusLabel = complete
+    final statusLabel = failed
+        ? 'MICROPHONE UNAVAILABLE'
+        : complete
         ? 'ENVIRONMENT READY'
         : !hasReading
-        ? 'INITIALIZING MIC'
+        ? (waiting ? 'WAITING FOR SOUND' : 'INITIALIZING MIC')
         : isLoud
         ? 'TOO LOUD'
         : 'QUIET — HOLD STILL';
@@ -150,50 +157,51 @@ class EnvironmentNoiseMeter extends StatelessWidget {
 
             const SizedBox(height: 18),
 
-            // 5-Second Quiet Countdown Bar
-            Column(
-              children: [
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Flexible(
-                      child: Text(
-                        complete
-                            ? 'Quiet check passed'
-                            : 'Quiet stability timer',
-                        style: theme.textTheme.labelMedium?.copyWith(
-                          color: scheme.onSurfaceVariant,
-                          fontWeight: FontWeight.w600,
+            // A failed check has no running countdown.
+            if (!failed)
+              Column(
+                children: [
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Flexible(
+                        child: Text(
+                          complete
+                              ? 'Quiet check passed'
+                              : 'Quiet stability timer',
+                          style: theme.textTheme.labelMedium?.copyWith(
+                            color: scheme.onSurfaceVariant,
+                            fontWeight: FontWeight.w600,
+                          ),
                         ),
                       ),
-                    ),
-                    const SizedBox(width: 8),
-                    Text(
-                      complete
-                          ? '5.0s / 5.0s'
-                          : isLoud || !hasReading
-                          ? '5.0s left'
-                          : '${remainingSeconds.toStringAsFixed(1)}s left',
-                      style: theme.textTheme.labelMedium?.copyWith(
-                        color: activeColor,
-                        fontWeight: FontWeight.w800,
-                        fontFeatures: const [FontFeature.tabularFigures()],
+                      const SizedBox(width: 8),
+                      Text(
+                        complete
+                            ? '5.0s / 5.0s'
+                            : isLoud || !hasReading
+                            ? '5.0s left'
+                            : '${remainingSeconds.toStringAsFixed(1)}s left',
+                        style: theme.textTheme.labelMedium?.copyWith(
+                          color: activeColor,
+                          fontWeight: FontWeight.w800,
+                          fontFeatures: const [FontFeature.tabularFigures()],
+                        ),
                       ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 8),
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(99),
-                  child: LinearProgressIndicator(
-                    value: complete ? 1.0 : progress,
-                    minHeight: 7,
-                    backgroundColor: scheme.surfaceContainerHighest,
-                    valueColor: AlwaysStoppedAnimation<Color>(activeColor),
+                    ],
                   ),
-                ),
-              ],
-            ),
+                  const SizedBox(height: 8),
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(99),
+                    child: LinearProgressIndicator(
+                      value: complete ? 1.0 : progress,
+                      minHeight: 7,
+                      backgroundColor: scheme.surfaceContainerHighest,
+                      valueColor: AlwaysStoppedAnimation<Color>(activeColor),
+                    ),
+                  ),
+                ],
+              ),
 
             const SizedBox(height: 14),
 

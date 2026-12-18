@@ -13,12 +13,7 @@ import 'package:mobile_hearing_app/widgets/developer/spl_hl/spl_test_widgets.dar
 import 'package:mobile_hearing_app/widgets/shared/clinical_ui_components.dart';
 
 class SplTestPage extends StatefulWidget {
-  const SplTestPage({
-    super.key,
-    required this.test,
-    this.device,
-    this.audio,
-  });
+  const SplTestPage({super.key, required this.test, this.device, this.audio});
 
   final SplTest test;
   final SplTestDevice? device;
@@ -95,7 +90,9 @@ class _SplTestPageState extends State<SplTestPage> with WidgetsBindingObserver {
                         issue: _session.issue,
                         targetVolume: _session.test.calibration.mediaVolume,
                         recordedHeadphones:
-                            _session.test.calibration
+                            _session
+                                .test
+                                .calibration
                                 .equipment['Headphones and connection'] ??
                             'Recorded headphones',
                         restoringVolume: _session.busy,
@@ -261,7 +258,7 @@ class _SplTestPageState extends State<SplTestPage> with WidgetsBindingObserver {
               Text(
                 _session.unsaved
                     ? 'Save the final result to finish'
-                    : 'All 18 results saved',
+                    : 'All results saved',
                 textAlign: TextAlign.center,
                 style: theme.textTheme.titleLarge?.copyWith(
                   fontWeight: FontWeight.w800,
@@ -326,7 +323,7 @@ class _SplTestPageState extends State<SplTestPage> with WidgetsBindingObserver {
       (f) => test.readings.containsKey('Right:$f'),
     );
     final isLeft = point.ear == 'Left';
-    final progress = test.readings.length / 18.0;
+    final progress = test.readings.length / test.resultCount;
     final progressPct = (progress * 100).round();
 
     final isPlaying = _session.playing;
@@ -355,8 +352,10 @@ class _SplTestPageState extends State<SplTestPage> with WidgetsBindingObserver {
         : canRespond
         ? 'Tone finished. Did you hear it?'
         : isWaiting
-        ? 'Wait briefly before the next tone...'
-        : 'Tap Play tone to present the stimulus.';
+        ? 'Preparing next tone...'
+        : canPlay
+        ? 'Ready'
+        : 'Paused';
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -392,7 +391,7 @@ class _SplTestPageState extends State<SplTestPage> with WidgetsBindingObserver {
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
             Text(
-              'Progress · ${test.readings.length}/18 frequencies',
+              'Progress · ${test.readings.length}/${test.resultCount} frequencies',
               style: theme.textTheme.labelSmall?.copyWith(
                 color: scheme.onSurfaceVariant,
                 fontWeight: FontWeight.w600,
@@ -492,7 +491,9 @@ class _SplTestPageState extends State<SplTestPage> with WidgetsBindingObserver {
               TonePlaybackButton(
                 playing: isPlaying,
                 enabled: canPlay,
-                playLabel: _session.waiting ? 'Wait before replay' : 'Play tone',
+                playLabel: _session.waiting
+                    ? 'Wait before replay'
+                    : 'Play tone',
                 stopLabel: 'Stop audio',
                 onPlay: _session.play,
                 onStop: _session.stop,
@@ -507,14 +508,6 @@ class _SplTestPageState extends State<SplTestPage> with WidgetsBindingObserver {
                 'Can you hear the tone?',
                 style: theme.textTheme.titleSmall?.copyWith(
                   fontWeight: FontWeight.w800,
-                ),
-              ),
-              const SizedBox(height: 4),
-              Text(
-                'Choose Yes if you heard the tone, even if it was faint.',
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: scheme.onSurfaceVariant,
-                  height: 1.35,
                 ),
               ),
               const SizedBox(height: 14),
@@ -545,8 +538,7 @@ class _SplTestPageState extends State<SplTestPage> with WidgetsBindingObserver {
         ),
         const SizedBox(height: 16),
         const SplInfoNote(
-          message:
-              'Keep phone volume fixed during the test. Stop and tell the researcher if you feel discomfort. Completed frequencies are saved; an unfinished frequency restarts when reopened.',
+          message: 'Keep phone volume fixed. Stop and tell the researcher if you feel discomfort.',
         ),
       ],
     );
@@ -564,7 +556,7 @@ class _SplTestPageState extends State<SplTestPage> with WidgetsBindingObserver {
     return PopScope(
       canPop: !_session.busy && !_session.unsaved,
       child: SplPage(
-        title: 'SPL–HL Test',
+        title: 'SPL – HL Test',
         children: [
           if (_needsReturn) ...[
             AccentCard(

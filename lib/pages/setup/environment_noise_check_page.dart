@@ -2,8 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:mobile_hearing_app/app/theme/app_theme.dart';
 import 'package:mobile_hearing_app/logic/assessment_shared/test_mode.dart';
 import 'package:mobile_hearing_app/logic/participants/participant_profile.dart';
-import 'package:mobile_hearing_app/pages/assessments/fs_test_battery/fs_test_battery.dart';
-import 'package:mobile_hearing_app/pages/assessments/standard_audiometry/standard_audiometry_page.dart';
 import 'package:mobile_hearing_app/core/audio/ambient/ambient_noise_service.dart';
 import 'package:mobile_hearing_app/widgets/setup/ambient_noise_check_panel.dart';
 import 'package:mobile_hearing_app/widgets/setup/setup_progress.dart';
@@ -14,7 +12,7 @@ class NoiseCheckScreen extends StatefulWidget {
   final bool simulation;
   final ParticipantProfile? participant;
   final AmbientNoiseService? noiseService;
-  final WidgetBuilder? assessmentBuilder;
+  final WidgetBuilder assessmentBuilder;
   final bool setup;
   final Future<void> Function()? onComplete;
   final Widget? checkSummary;
@@ -25,7 +23,7 @@ class NoiseCheckScreen extends StatefulWidget {
     required this.mode,
     this.participant,
     this.noiseService,
-    this.assessmentBuilder,
+    required this.assessmentBuilder,
     this.setup = false,
     this.onComplete,
     this.checkSummary,
@@ -41,20 +39,6 @@ class _NoiseCheckScreenState extends State<NoiseCheckScreen> {
   final _panelKey = GlobalKey<AmbientNoiseCheckPanelState>();
   bool _loud = false;
 
-  Widget _assessmentDestination({bool? simulation}) {
-    final useSimulation = simulation ?? widget.simulation;
-    return switch (widget.mode) {
-      TestMode.standard => StandardAudiometryPage(
-        participant: widget.participant,
-        simulation: useSimulation,
-      ),
-      TestMode.fsTest => FrequencySelectivityPage(
-        participant: widget.participant,
-        simulation: useSimulation,
-      ),
-    };
-  }
-
   Future<void> _handleComplete() async {
     if (!mounted) return;
     if (widget.onComplete != null) {
@@ -63,9 +47,7 @@ class _NoiseCheckScreenState extends State<NoiseCheckScreen> {
     }
     Navigator.pushReplacement(
       context,
-      MaterialPageRoute(
-        builder: widget.assessmentBuilder ?? (_) => _assessmentDestination(),
-      ),
+      MaterialPageRoute(builder: widget.assessmentBuilder),
     );
   }
 
@@ -99,11 +81,7 @@ class _NoiseCheckScreenState extends State<NoiseCheckScreen> {
                   if (!context.mounted) return;
                   Navigator.pushReplacement(
                     context,
-                    MaterialPageRoute(
-                      builder:
-                          widget.assessmentBuilder ??
-                          (_) => _assessmentDestination(simulation: true),
-                    ),
+                    MaterialPageRoute(builder: widget.assessmentBuilder),
                   );
                 },
                 icon: const Icon(Icons.skip_next_rounded, size: 20),

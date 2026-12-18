@@ -90,8 +90,8 @@ class CalibrationHistoryRunCard extends StatelessWidget {
     final headphones = (run.equipment['Headphones and connection'] ?? '')
         .trim();
     final phone = (run.equipment['Phone model'] ?? '').trim();
-    final complete = !run.includesMasking && run.nextIndex == 180;
-    final count = run.readings.keys.where((i) => i >= 0 && i < 180).length;
+    final complete = run.canBeDefault;
+    final count = run.readings.length;
     return AccentCard(
       accentGradient: complete && isDefault ? clinical.brandGradient : null,
       padding: EdgeInsets.zero,
@@ -153,7 +153,7 @@ class CalibrationHistoryRunCard extends StatelessWidget {
                     ),
                     const SizedBox(height: 12),
                     GradientProgressBar(
-                      value: count / 180,
+                      value: count / run.totalCount,
                       height: 5,
                       gradient: clinical.brandGradient,
                     ),
@@ -181,7 +181,9 @@ class CalibrationHistoryRunCard extends StatelessWidget {
                           icon: complete
                               ? Icons.check_circle_outline_rounded
                               : Icons.analytics_outlined,
-                          label: complete ? 'Completed' : '$count/180',
+                          label: complete
+                              ? 'Completed'
+                              : '$count/${run.totalCount}',
                         ),
                       ],
                     ),
@@ -244,15 +246,6 @@ class CalibrationHistoryEmptyCard extends StatelessWidget {
               color: scheme.onSurface,
             ),
           ),
-          const SizedBox(height: 8),
-          Text(
-            'Completed runs, runs saved on exit, and imported Excel workbooks appear here.',
-            textAlign: TextAlign.center,
-            style: theme.textTheme.bodyMedium?.copyWith(
-              color: scheme.onSurfaceVariant,
-              height: 1.4,
-            ),
-          ),
         ],
       ),
     );
@@ -260,7 +253,12 @@ class CalibrationHistoryEmptyCard extends StatelessWidget {
 }
 
 class CalibrationImportDialog extends StatefulWidget {
-  const CalibrationImportDialog({super.key, required this.run});
+  const CalibrationImportDialog({
+    super.key,
+    required this.run,
+    this.replacing = false,
+  });
+  final bool replacing;
 
   final CalibrationRun run;
 
@@ -292,7 +290,6 @@ class _CalibrationImportDialogState extends State<CalibrationImportDialog> {
       icon: Icons.file_upload_outlined,
       showCloseButton: true,
       title: 'Import calibration?',
-      subtitle: 'Add this workbook to calibration history.',
       content: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -336,7 +333,9 @@ class _CalibrationImportDialogState extends State<CalibrationImportDialog> {
           ),
           const SizedBox(height: 12),
           Text(
-            'This adds the file to history without replacing the current draft or changing the default. A matching saved timestamp updates that history record.',
+            widget.replacing
+                ? 'Importing replaces the current calibration and draft on this device. Export them first if you need a copy.'
+                : 'This will become the calibration on this device.',
             style: theme.textTheme.bodySmall?.copyWith(
               color: scheme.onSurfaceVariant,
               height: 1.4,
@@ -392,19 +391,19 @@ class _CalibrationRecordSheetState extends State<CalibrationRecordSheet> {
         theme.extension<ClinicalPalette>() ?? ClinicalPalette.light;
     final run = widget.run;
 
-    final allKeys = run.readings.keys.toList()..sort();
+    final allKeys = run.currentFrequencyIndices;
     final stimulusKeys = allKeys.where((i) {
       return switch (_stimulusFilter) {
         _RecordStimulusFilter.all => true,
-        _RecordStimulusFilter.tone => !CalibrationRun.isMasking(i),
-        _RecordStimulusFilter.masking => CalibrationRun.isMasking(i),
+        _RecordStimulusFilter.tone => !run.layout.isMasking(i),
+        _RecordStimulusFilter.masking => run.layout.isMasking(i),
       };
     }).toList();
     final filteredKeys = stimulusKeys.where((i) {
       return switch (_earFilter) {
         _RecordEarFilter.all => true,
-        _RecordEarFilter.left => CalibrationRun.ear(i) == 'Left',
-        _RecordEarFilter.right => CalibrationRun.ear(i) == 'Right',
+        _RecordEarFilter.left => run.layout.ear(i) == 'Left',
+        _RecordEarFilter.right => run.layout.ear(i) == 'Right',
       };
     }).toList();
 
@@ -527,8 +526,17 @@ class _CalibrationRecordSheetState extends State<CalibrationRecordSheet> {
                     ],
                   ),
                   const SizedBox(height: 10),
+                  if (allKeys.isNotEmpty &&
+                      allKeys.length < run.readings.length)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 8),
+                      child: Text(
+                        'Showing current frequencies only. Export includes all original readings.',
+                        style: theme.textTheme.bodySmall,
+                      ),
+                    ),
                   if (allKeys.isNotEmpty) ...[
-                    if (run.includesMasking) ...[
+                    if (run.readings.keys.any(run.layout.isMasking)) ...[
                       Wrap(
                         spacing: 8,
                         runSpacing: 6,
@@ -543,7 +551,7 @@ class _CalibrationRecordSheetState extends State<CalibrationRecordSheet> {
                           ),
                           ChoiceChip(
                             label: Text(
-                              'Pure tone (${allKeys.where((i) => !CalibrationRun.isMasking(i)).length})',
+                              'Pure tone (${allKeys.where((i) => !run.layout.isMasking(i)).length})',
                             ),
                             selected:
                                 _stimulusFilter == _RecordStimulusFilter.tone,
@@ -554,7 +562,7 @@ class _CalibrationRecordSheetState extends State<CalibrationRecordSheet> {
                           ),
                           ChoiceChip(
                             label: Text(
-                              'Masking (${allKeys.where(CalibrationRun.isMasking).length})',
+                              'Masking (${allKeys.where(run.layout.isMasking).length})',
                             ),
                             selected:
                                 _stimulusFilter ==
@@ -580,7 +588,7 @@ class _CalibrationRecordSheetState extends State<CalibrationRecordSheet> {
                         ),
                         ChoiceChip(
                           label: Text(
-                            'Left (${stimulusKeys.where((i) => CalibrationRun.ear(i) == 'Left').length})',
+                            'Left (${stimulusKeys.where((i) => run.layout.ear(i) == 'Left').length})',
                           ),
                           selected: _earFilter == _RecordEarFilter.left,
                           onSelected: (_) => setState(
@@ -589,7 +597,7 @@ class _CalibrationRecordSheetState extends State<CalibrationRecordSheet> {
                         ),
                         ChoiceChip(
                           label: Text(
-                            'Right (${stimulusKeys.where((i) => CalibrationRun.ear(i) == 'Right').length})',
+                            'Right (${stimulusKeys.where((i) => run.layout.ear(i) == 'Right').length})',
                           ),
                           selected: _earFilter == _RecordEarFilter.right,
                           onSelected: (_) => setState(
@@ -612,8 +620,10 @@ class _CalibrationRecordSheetState extends State<CalibrationRecordSheet> {
                           ),
                           const SizedBox(height: 8),
                           Text(
-                            allKeys.isEmpty
+                            run.readings.isEmpty
                                 ? 'No readings recorded in this run.'
+                                : allKeys.isEmpty
+                                ? 'No readings at current frequencies. Export includes all original readings.'
                                 : 'No readings match the selected filters.',
                             textAlign: TextAlign.center,
                             style: theme.textTheme.bodyMedium?.copyWith(
@@ -625,7 +635,11 @@ class _CalibrationRecordSheetState extends State<CalibrationRecordSheet> {
                     )
                   else
                     for (final i in filteredKeys) ...[
-                      _ReadingRowCard(index: i, value: run.readings[i]!),
+                      _ReadingRowCard(
+                        run: run,
+                        index: i,
+                        value: run.readings[i]!,
+                      ),
                       const SizedBox(height: 8),
                     ],
                 ],
@@ -659,7 +673,6 @@ class _CalibrationRenameDialogState extends State<CalibrationRenameDialog> {
     icon: Icons.edit_outlined,
     showCloseButton: true,
     title: 'Rename',
-    subtitle: 'Update the display name for this calibration run.',
     content: TextField(
       controller: _controller,
       autofocus: true,
@@ -667,7 +680,6 @@ class _CalibrationRenameDialogState extends State<CalibrationRenameDialog> {
       onChanged: (_) => setState(() {}),
       decoration: InputDecoration(
         labelText: 'Name',
-        hintText: 'Enter a name',
         errorText: _controller.text.trim().isEmpty ? 'Enter a name.' : null,
       ),
       onSubmitted: (value) {
@@ -736,7 +748,12 @@ class _MetadataRow extends StatelessWidget {
 }
 
 class _ReadingRowCard extends StatelessWidget {
-  const _ReadingRowCard({required this.index, required this.value});
+  final CalibrationRun run;
+  const _ReadingRowCard({
+    required this.run,
+    required this.index,
+    required this.value,
+  });
 
   final int index;
   final double value;
@@ -747,8 +764,8 @@ class _ReadingRowCard extends StatelessWidget {
     final scheme = theme.colorScheme;
     final clinical =
         theme.extension<ClinicalPalette>() ?? ClinicalPalette.light;
-    final isLeft = CalibrationRun.ear(index) == 'Left';
-    final isMasking = CalibrationRun.isMasking(index);
+    final isLeft = run.layout.ear(index) == 'Left';
+    final isMasking = run.layout.isMasking(index);
     final phaseBg = isMasking
         ? clinical.fsModeContainer
         : clinical.standardModeContainer;
@@ -789,7 +806,7 @@ class _ReadingRowCard extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  '${CalibrationRun.stimulus(index)} · ${CalibrationRun.ear(index)} · ${CalibrationRun.frequency(index)} Hz',
+                  '${run.layout.stimulus(index)} · ${run.layout.ear(index)} · ${run.layout.frequency(index)} Hz',
                   style: theme.textTheme.titleSmall?.copyWith(
                     fontWeight: FontWeight.w700,
                   ),

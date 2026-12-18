@@ -14,13 +14,12 @@ class SplLevelMap {
   static String labelForVersion(String value) =>
       value == version ? 'Reference-gain formula' : value;
   SplLevelMap(CalibrationRun calibration, String ear, int frequency) {
-    final f = CalibrationRun.frequencies.indexOf(frequency);
-    if (calibration.includesMasking ||
-        f < 0 ||
+    final layout = calibration.layout;
+    if (!layout.frequencies.contains(frequency) ||
         !['Left', 'Right'].contains(ear)) {
       throw ArgumentError('Tone calibration and valid ear/frequency required');
     }
-    final base = (ear == 'Left' ? 0 : 90) + f * 10;
+    final base = layout.firstIndex(ear, frequency);
     for (var i = 0; i < 10; i++) {
       final value = calibration.readings[base + i];
       if (value == null ||
@@ -45,9 +44,8 @@ class SplLevelMap {
   }
 
   static void validate(CalibrationRun calibration) {
-    if (calibration.includesMasking ||
-        calibration.readings.length != 180 ||
-        calibration.nextIndex != 180 ||
+    if (calibration.readings.length != calibration.layout.toneCount ||
+        calibration.nextIndex != calibration.layout.toneCount ||
         !calibration.mediaVolume.isFinite ||
         calibration.mediaVolume <= 0 ||
         calibration.mediaVolume > 1 ||
@@ -59,7 +57,7 @@ class SplLevelMap {
       throw ArgumentError('Complete measured tone calibration required');
     }
     for (final ear in ['Left', 'Right']) {
-      for (final f in CalibrationRun.frequencies) {
+      for (final f in calibration.layout.frequencies) {
         final map = SplLevelMap(calibration, ear, f);
         SplStaircase(minimum: map.minimum, maximum: map.maximum);
       }

@@ -25,9 +25,6 @@ class CalibrationExport {
       setup.appendRow([TextCellValue(entry.key), TextCellValue(entry.value)]);
     }
     _readings(book['Readings'], run, 0, 'App tone level (0-1)');
-    if (run.includesMasking) {
-      _readings(book['Masking Readings'], run, 180, 'App masking level (0-1)');
-    }
     for (final sheet in book.tables.values) {
       for (var column = 0; column < sheet.maxColumns; column++) {
         var longest = 0;
@@ -94,10 +91,10 @@ class CalibrationExport {
         'Measured dB SPL',
       ].map(TextCellValue.new).toList(),
     );
-    for (var i = offset; i < offset + 180; i++) {
+    for (var i = offset; i < offset + run.layout.toneCount; i++) {
       sheet.appendRow([
-        TextCellValue(CalibrationRun.ear(i)),
-        IntCellValue(CalibrationRun.frequency(i)),
+        TextCellValue(run.layout.ear(i)),
+        IntCellValue(run.layout.frequency(i)),
         DoubleCellValue(CalibrationRun.volume(i)),
         if (run.readings[i] != null)
           DoubleCellValue(run.readings[i]!)

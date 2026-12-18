@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:mobile_hearing_app/app/theme/app_theme.dart';
 import 'package:mobile_hearing_app/core/assessment_session.dart';
+import 'package:mobile_hearing_app/pages/setup/participant_page.dart';
+import 'package:mobile_hearing_app/pages/setup/headphone_setup_page.dart';
 import 'package:mobile_hearing_app/core/developer_settings.dart';
-import 'package:mobile_hearing_app/logic/assessment_shared/test_mode.dart';
+import 'package:mobile_hearing_app/pages/assessments/digits_in_noise/digits_in_noise_page.dart';
 import 'package:mobile_hearing_app/pages/assessments/standard_audiometry/standard_audiometry_page.dart';
 import 'package:mobile_hearing_app/widgets/shared/clinical_dialog.dart';
 import 'package:mobile_hearing_app/widgets/shared/clinical_ui_components.dart';
@@ -27,6 +29,7 @@ class AssessmentSelectionPage extends StatelessWidget {
         DeveloperSettings.simulation,
       ]),
       builder: (context, _) {
+        final participant = AssessmentSession.participant.value;
         final isSimulation = AssessmentSession.simulation;
         final showFs = DeveloperSettings.showFs.value;
 
@@ -55,6 +58,37 @@ class AssessmentSelectionPage extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
+                      if (participant != null) ...[
+                        Material(
+                          color: scheme.surfaceContainerLowest,
+                          borderRadius: BorderRadius.circular(20),
+                          child: ListTile(
+                            leading: Icon(
+                              Icons.person_outline_rounded,
+                              color: scheme.primary,
+                            ),
+                            title: Text(
+                              participant.name,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: theme.textTheme.titleSmall?.copyWith(
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                            subtitle: Text(participant.shortId),
+                            trailing: TextButton(
+                              onPressed: () => Navigator.push(
+                                context,
+                                MaterialPageRoute<void>(
+                                  builder: (_) => const ParticipantPage(),
+                                ),
+                              ),
+                              child: const Text('Change'),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 16),
+                      ],
                       if (isSimulation) ...[
                         Container(
                           padding: const EdgeInsets.symmetric(
@@ -91,24 +125,35 @@ class AssessmentSelectionPage extends StatelessWidget {
 
                       _AssessmentOptionCard(
                         title: 'Standard Audiometry',
-                        subtitle: 'Pure-tone hearing threshold screening in a quiet environment',
+                        subtitle: 'Listen to tones and answer Yes or No.',
                         icon: Icons.graphic_eq_rounded,
                         accentGradient: palette.brandGradient,
                         iconBg: palette.standardModeContainer,
                         iconColor: palette.standardMode,
-                        mode: TestMode.standard,
+                        onTap: () => _startStandard(context),
+                      ),
+
+                      const SizedBox(height: 16),
+                      _AssessmentOptionCard(
+                        title: 'Digits-in-Noise (DIN)',
+                        subtitle: 'Practise entering three digits in order.',
+                        icon: Icons.dialpad_rounded,
+                        accentGradient: palette.brandGradient,
+                        iconBg: scheme.secondaryContainer,
+                        iconColor: scheme.secondary,
+                        badgeLabel: 'Silent preview',
+                        badgeIcon: Icons.volume_off_rounded,
+                        badgeBg: scheme.secondaryContainer,
+                        badgeFg: scheme.onSecondaryContainer,
+                        actionLabel: 'Preview DIN',
                         onTap: () => Navigator.push(
                           context,
-                          MaterialPageRoute(
-                            builder: (context) => StandardAudiometryPage(
-                              participant: AssessmentSession.participant.value,
-                              simulation: AssessmentSession.simulation,
-                            ),
+                          MaterialPageRoute<void>(
+                            builder: (_) => const DigitsInNoisePage(),
                           ),
                         ),
                       ),
 
-                      // Category 2: In Development (shown only when FS is toggled on)
                       if (showFs) ...[
                         const SizedBox(height: 28),
                         SectionHeader(
@@ -138,7 +183,6 @@ class AssessmentSelectionPage extends StatelessWidget {
                           badgeBg: palette.fsModeContainer,
                           badgeFg: palette.onFsModeContainer,
                           badgeIcon: Icons.construction_rounded,
-                          mode: TestMode.fsTest,
                           isUpcoming: true,
                           onTap: () => _showFsDevelopmentNotice(context),
                         ),
@@ -154,6 +198,61 @@ class AssessmentSelectionPage extends StatelessWidget {
     );
   }
 
+  Future<void> _startStandard(BuildContext context) async {
+    final participant = AssessmentSession.participant.value;
+    final simulation = AssessmentSession.simulation;
+    if (AssessmentSession.returnCheckRequired) return;
+    if (participant == null ||
+        !AssessmentSession.ready ||
+        (!simulation && !AssessmentSession.hasSetup)) {
+      final restart = await showDialog<bool>(
+        context: context,
+        builder: (dialogContext) => ClinicalDialog(
+          title: 'Setup incomplete',
+          subtitle: participant == null
+              ? 'Select a participant before starting an assessment.'
+              : 'Confirm your headphones and listening volume before starting an assessment.',
+          icon: Icons.headphones_rounded,
+          actions: [
+            ClinicalDialogButton.primary(
+              context: dialogContext,
+              label: 'Continue setup',
+              onPressed: () => Navigator.pop(dialogContext, true),
+            ),
+          ],
+        ),
+      );
+      if (restart == true && context.mounted) {
+        // Recover through the normal setup stack. Back must not expose an
+        // incomplete Home session or accidentally start a different assessment.
+        final navigator = Navigator.of(context);
+        AssessmentSession.clear();
+        navigator.pushNamedAndRemoveUntil('/', (_) => false);
+        navigator.push(
+          MaterialPageRoute<void>(builder: (_) => const ParticipantPage()),
+        );
+        if (participant != null) {
+          AssessmentSession.select(participant);
+          navigator.push(
+            MaterialPageRoute<void>(
+              builder: (_) => HeadphoneSetupPage.roomCheck(),
+            ),
+          );
+        }
+      }
+      return;
+    }
+    await Navigator.push(
+      context,
+      MaterialPageRoute<void>(
+        builder: (_) => StandardAudiometryPage(
+          participant: participant,
+          simulation: simulation,
+        ),
+      ),
+    );
+  }
+
   Future<void> _showFsDevelopmentNotice(BuildContext context) {
     return showDialog<void>(
       context: context,
@@ -162,8 +261,7 @@ class AssessmentSelectionPage extends StatelessWidget {
         tone: ClinicalDialogTone.secondary,
         icon: Icons.construction_rounded,
         title: 'FS Test Battery is under development',
-        subtitle:
-            'This assessment is being kept in the app for future work, but it is not available to start right now.',
+        subtitle: 'This assessment is being kept in the app for future work, but it is not available to start right now.',
         actions: [
           ClinicalDialogButton.primary(
             context: dialogContext,
@@ -185,7 +283,7 @@ class _AssessmentOptionCard extends StatelessWidget {
     required this.accentGradient,
     required this.iconBg,
     required this.iconColor,
-    required this.mode,
+    this.actionLabel = 'Start Assessment',
     required this.onTap,
     this.badgeLabel,
     this.badgeBg,
@@ -204,7 +302,7 @@ class _AssessmentOptionCard extends StatelessWidget {
   final Color? badgeBg;
   final Color? badgeFg;
   final IconData? badgeIcon;
-  final TestMode mode;
+  final String actionLabel;
   final bool isUpcoming;
   final VoidCallback onTap;
 
@@ -296,7 +394,7 @@ class _AssessmentOptionCard extends StatelessWidget {
           else
             GradientActionButton(
               enabled: true,
-              label: 'Start Assessment',
+              label: actionLabel,
               icon: Icons.play_arrow_rounded,
               onPressed: onTap,
             ),

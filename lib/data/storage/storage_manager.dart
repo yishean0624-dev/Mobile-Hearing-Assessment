@@ -21,10 +21,9 @@ class StorageManager {
   }
 
   static Future<void> addTestResult(Map<String, dynamic> result) async {
-    result['savedAt'] = DateTime.now().toUtc().toIso8601String();
     final id = await dbHelper.insertTest(result);
-    result['_dbId'] = id;
-    globalTestHistory.insert(0, result);
+    if (globalTestHistory.any((item) => item['_dbId'] == id)) return;
+    globalTestHistory.insert(0, {...result, '_dbId': id});
   }
 
   static Future<void> deleteTestResult(Map<String, dynamic> result) async {

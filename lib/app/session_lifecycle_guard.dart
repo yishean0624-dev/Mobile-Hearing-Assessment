@@ -57,14 +57,11 @@ class _SessionLifecycleGuardState extends State<SessionLifecycleGuard>
           if (!mounted) return;
           if (!checkNoise) {
             try {
-              final outputs = await DeviceAudio.outputs();
-              final identity = await DeviceAudio.identity(
-                AssessmentSession.headphones!,
+              final device = AssessmentSession.matchOutput(
+                await DeviceAudio.participantOutputs(),
               );
-              if (outputs.length == 1 &&
-                  outputs.contains(AssessmentSession.headphones) &&
-                  (AssessmentSession.headphoneIdentity == null ||
-                      identity == AssessmentSession.headphoneIdentity)) {
+              if (device != null) {
+                AssessmentSession.selectOutput(device);
                 await DeviceAudio.setVolume(AssessmentSession.mediaVolume!);
                 final actual = await DeviceAudio.volume();
                 if ((actual - AssessmentSession.mediaVolume!).abs() <= .001) {

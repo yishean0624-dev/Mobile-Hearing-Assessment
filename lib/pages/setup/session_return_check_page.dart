@@ -33,7 +33,7 @@ class _SessionReturnCheckPageState extends State<SessionReturnCheckPage>
   bool _ready = false;
   bool _busy = false;
   bool _needsSelection = false;
-  bool _userSelected = false;
+  ParticipantOutput? _choice;
   bool _foreground = true;
   bool _loud = false;
   List<String> _devices = [];
@@ -61,7 +61,7 @@ class _SessionReturnCheckPageState extends State<SessionReturnCheckPage>
       _foreground = false;
       setState(() {
         _ready = false;
-        _userSelected = false;
+        _choice = null;
         _loud = false;
       });
     } else if (state == AppLifecycleState.resumed) {
@@ -70,24 +70,22 @@ class _SessionReturnCheckPageState extends State<SessionReturnCheckPage>
     }
   }
 
-  void _syncDevices(List<String> devices) {
-    _devices = devices.toSet().toList();
-    if (!_devices.contains(_selectedHeadphones)) {
-      _selectedHeadphones = _devices.length == 1 ? _devices.first : null;
-    }
-  }
+  Map<String, ParticipantOutput> _options = {};
 
-  Future<bool> _matchesOriginal(List<String> devices) async {
-    final original = AssessmentSession.headphones;
-    if (original == null || !devices.contains(original)) {
-      return false;
-    }
-    if (!_userSelected && devices.length != 1) {
-      return false;
-    }
-    if (AssessmentSession.headphoneIdentity == null) return true;
-    final identity = await DeviceAudio.identity(original);
-    return identity == AssessmentSession.headphoneIdentity;
+  void _syncDevices(List<ParticipantOutput> devices) {
+    _options = {
+      for (final device in devices) device.displayIn(devices): device,
+    };
+    _devices = _options.keys.toList();
+    _choice =
+        ParticipantOutput.match(
+          devices,
+          _choice?.label,
+          _choice?.identity,
+          _choice?.id,
+        ) ??
+        (devices.length == 1 ? devices.single : null);
+    _selectedHeadphones = _choice?.displayIn(devices);
   }
 
   Future<bool> _restoreRecordedVolume() async {
@@ -114,12 +112,12 @@ class _SessionReturnCheckPageState extends State<SessionReturnCheckPage>
       _headphoneError = null;
     });
     try {
-      final devices = await DeviceAudio.outputs();
+      final devices = await DeviceAudio.participantOutputs();
       if (!mounted || !_foreground) return;
-      final isSame = await _matchesOriginal(devices);
+      final original = AssessmentSession.matchOutput(devices);
       if (!mounted || !_foreground) return;
 
-      if (!isSame) {
+      if (original == null) {
         setState(() {
           _ready = false;
           _needsSelection = true;
@@ -139,12 +137,12 @@ class _SessionReturnCheckPageState extends State<SessionReturnCheckPage>
           _needsSelection = true;
           _loud = false;
           _syncDevices(devices);
-          _error =
-              'Unable to restore the recorded media volume. Check the device and retry.';
+          _error = 'Unable to restore the recorded media volume. Check the device and retry.';
         });
         return;
       }
 
+      AssessmentSession.selectOutput(original);
       if (!widget.checkNoise || autoFinish) {
         await _popAndContinue();
       } else {
@@ -161,8 +159,7 @@ class _SessionReturnCheckPageState extends State<SessionReturnCheckPage>
           _ready = false;
           _needsSelection = true;
           _loud = false;
-          _error =
-              'Unable to check headphones or restore media volume. Check the device and retry.';
+          _error = 'Unable to check headphones or restore media volume. Check the device and retry.';
         });
       }
     } finally {
@@ -187,21 +184,23 @@ class _SessionReturnCheckPageState extends State<SessionReturnCheckPage>
       _headphoneError = null;
     });
     try {
-      final devices = await DeviceAudio.outputs();
+      final devices = await DeviceAudio.participantOutputs();
       if (!mounted || !_foreground) return;
-      if (!devices.contains(_selectedHeadphones)) {
+      final choice = ParticipantOutput.resolve(
+        devices,
+        _choice?.label,
+        _choice?.identity,
+        _choice?.id,
+      );
+      if (choice == null) {
         setState(() {
           _ready = false;
           _needsSelection = true;
           _syncDevices(devices);
-          _headphoneError =
-              'Selected headphones disconnected. Press Refresh and select a connected device.';
+          _headphoneError = 'Selected headphones disconnected. Press Refresh and select a connected device.';
         });
         return;
       }
-
-      final identity = await DeviceAudio.identity(_selectedHeadphones!);
-      if (!mounted || !_foreground) return;
 
       final volumeRestored = await _restoreRecordedVolume();
       if (!mounted || !_foreground) return;
@@ -210,15 +209,12 @@ class _SessionReturnCheckPageState extends State<SessionReturnCheckPage>
           _ready = false;
           _needsSelection = true;
           _syncDevices(devices);
-          _error =
-              'Unable to restore the recorded media volume. Check the device and retry.';
+          _error = 'Unable to restore the recorded media volume. Check the device and retry.';
         });
         return;
       }
 
-      AssessmentSession.headphones = _selectedHeadphones;
-      AssessmentSession.headphoneIdentity = identity;
-      _userSelected = true;
+      AssessmentSession.selectOutput(choice);
 
       if (!widget.checkNoise) {
         await _popAndContinue();
@@ -235,8 +231,7 @@ class _SessionReturnCheckPageState extends State<SessionReturnCheckPage>
         setState(() {
           _ready = false;
           _needsSelection = true;
-          _error =
-              'Unable to verify the selected headphones or restore volume. Please retry.';
+          _error = 'Unable to verify the selected headphones or restore volume. Please retry.';
         });
       }
     } finally {
@@ -498,7 +493,7 @@ class _SessionReturnCheckPageState extends State<SessionReturnCheckPage>
                                   labelText: 'Connected headphones',
                                   placeholderTitle: _devices.isEmpty
                                       ? 'No headphones connected'
-                                      : 'Select headphones',
+                                      : 'Connected headphones',
                                   showLeadingIcon: false,
                                   sheetTitle: 'Select Headphones',
                                   itemsHeader: 'CONNECTED OUTPUTS',
@@ -508,6 +503,7 @@ class _SessionReturnCheckPageState extends State<SessionReturnCheckPage>
                                   hasError: _headphoneError != null,
                                   onChanged: (device) => setState(() {
                                     _selectedHeadphones = device;
+                                    _choice = _options[device];
                                     _headphoneError = null;
                                   }),
                                 ),
@@ -538,9 +534,7 @@ class _SessionReturnCheckPageState extends State<SessionReturnCheckPage>
                                   const SizedBox(width: 8),
                                   Expanded(
                                     child: Text(
-                                      _needsSelection
-                                          ? 'Reconnect the original headphones or choose a connected device above. Press Refresh if your headphones are not listed. Android controls the audio route.'
-                                          : 'Keep the original headphones connected. Continuation starts automatically after the room noise check. Android controls the audio route.',
+                                      'A matching name cannot confirm the same headphones. Android controls the audio route.',
                                       style: theme.textTheme.bodySmall
                                           ?.copyWith(
                                             color: scheme.onSurfaceVariant,
@@ -614,7 +608,6 @@ class _SessionReturnCheckPageState extends State<SessionReturnCheckPage>
                         AmbientNoiseCheckPanel(
                           noiseService: widget.noiseService,
                           completionDelay: Duration.zero,
-                          showGuidanceTip: false,
                           completedMessage: 'Room noise checked. Continuing...',
                           onLoudChanged: (loud) {
                             if (mounted) setState(() => _loud = loud);

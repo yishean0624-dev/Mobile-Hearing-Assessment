@@ -2,14 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:mobile_hearing_app/app/theme/app_theme.dart';
 import 'package:mobile_hearing_app/core/utils/record_time.dart';
-import 'package:mobile_hearing_app/data/calibration/calibration_history_storage.dart';
 import 'package:mobile_hearing_app/data/spl_hl/spl_participant_repository.dart';
 import 'package:mobile_hearing_app/data/spl_hl/spl_test_storage.dart';
 import 'package:mobile_hearing_app/logic/calibration/calibration_run.dart';
 import 'package:mobile_hearing_app/logic/spl_hl/spl_test.dart';
-import 'package:mobile_hearing_app/logic/spl_hl/spl_threshold.dart';
 import 'package:mobile_hearing_app/logic/participants/participant_profile.dart';
-import 'package:mobile_hearing_app/pages/developer/spl_hl/spl_test_setup_page.dart';
 import 'package:mobile_hearing_app/widgets/developer/calibration/calibration_widgets.dart';
 import 'package:mobile_hearing_app/widgets/developer/spl_hl/spl_test_widgets.dart';
 import 'package:mobile_hearing_app/widgets/shared/clinical_dialog.dart';
@@ -53,28 +50,9 @@ class _SplAnalysisPageState extends State<SplAnalysisPage> {
       } catch (_) {
         /* Saved participant snapshots and IDs remain available. */
       }
-      String? defaultDataset;
-      try {
-        final history = await CalibrationHistoryStorage.load();
-        final run = history.runs[history.defaultId];
-        if (run != null) {
-          final configuration = SplTest(
-            participantId: 'analysis',
-            calibration: run,
-          ).configurationId;
-          defaultDataset = tests
-              .where((test) => test.configurationId == configuration)
-              .firstOrNull
-              ?.datasetId;
-        }
-      } catch (_) {
-        /* Historical analysis does not require a current default. */
-      }
       final datasets = tests.map((t) => t.datasetId).toSet();
       final selected = datasets.contains(_dataset)
           ? _dataset
-          : datasets.contains(defaultDataset)
-          ? defaultDataset
           : tests.firstOrNull?.datasetId;
       if (mounted) {
         setState(() {
@@ -88,7 +66,7 @@ class _SplAnalysisPageState extends State<SplAnalysisPage> {
       if (mounted) {
         setState(
           () => _error =
-              'SPL–HL history could not load. Retry before continuing.',
+              'SPL – HL history could not load. Retry before continuing.',
         );
       }
     }
@@ -228,9 +206,9 @@ class _SplAnalysisPageState extends State<SplAnalysisPage> {
         centered: true,
         icon: Icons.delete_outline_rounded,
         tone: ClinicalDialogTone.danger,
-        title: 'Delete SPL–HL record?',
+        title: 'Delete SPL – HL record?',
         subtitle:
-            'Remove the SPL–HL record for $displayName ($recordedAt)? Dataset averages will update immediately. Participant profiles and calibration runs are not affected.',
+            'Remove the SPL – HL record for $displayName ($recordedAt)? Dataset averages will update immediately. Participant profiles and calibration runs are not affected.',
         actions: [
           ClinicalDialogButton.secondary(
             context: dialogContext,
@@ -259,7 +237,7 @@ class _SplAnalysisPageState extends State<SplAnalysisPage> {
           ..hideCurrentSnackBar()
           ..showSnackBar(
             const SnackBar(
-              content: Text('SPL–HL record deleted.'),
+              content: Text('SPL – HL record deleted.'),
               behavior: SnackBarBehavior.floating,
             ),
           );
@@ -267,8 +245,7 @@ class _SplAnalysisPageState extends State<SplAnalysisPage> {
     } catch (_) {
       if (mounted) {
         setState(
-          () => _error =
-              'Unable to delete this SPL–HL record. Please retry.',
+          () => _error = 'Unable to delete this SPL – HL record. Please retry.',
         );
       }
     } finally {
@@ -334,7 +311,7 @@ class _SplAnalysisPageState extends State<SplAnalysisPage> {
                   children: [
                     StatusTag(
                       label:
-                          '${test.readings.length}/18 results · ${test.complete ? 'Completed' : 'Incomplete'}',
+                          '${test.readings.length}/${test.resultCount} results · ${test.complete ? 'Completed' : 'Incomplete'}',
                       icon: test.complete
                           ? Icons.check_circle_rounded
                           : Icons.pending_outlined,
@@ -423,16 +400,6 @@ class _SplAnalysisPageState extends State<SplAnalysisPage> {
                 SplReadingsTable(test: test),
                 const SizedBox(height: 18),
 
-                if (!test.complete &&
-                    test.mappingVersion == SplLevelMap.version) ...[
-                  GradientActionButton(
-                    enabled: true,
-                    label: 'Resume test',
-                    icon: Icons.play_arrow_rounded,
-                    onPressed: () => Navigator.pop(context, 'resume'),
-                  ),
-                  const SizedBox(height: 10),
-                ],
                 OutlinedButton.icon(
                   style: OutlinedButton.styleFrom(
                     foregroundColor: scheme.error,
@@ -453,13 +420,7 @@ class _SplAnalysisPageState extends State<SplAnalysisPage> {
     );
 
     if (!mounted) return;
-    if (action == 'resume') {
-      await Navigator.push(
-        context,
-        MaterialPageRoute<void>(builder: (_) => SplTestSetupPage(resume: test)),
-      );
-      await _load();
-    } else if (action == 'delete') {
+    if (action == 'delete') {
       await _confirmDeleteTest(test);
     }
   }
@@ -492,36 +453,12 @@ class _SplAnalysisPageState extends State<SplAnalysisPage> {
           ),
           const SizedBox(height: 16),
           Text(
-            'No SPL–HL results yet',
+            'No archived results',
             textAlign: TextAlign.center,
             style: theme.textTheme.titleMedium?.copyWith(
               fontWeight: FontWeight.w800,
               color: scheme.onSurface,
             ),
-          ),
-          const SizedBox(height: 8),
-          Text(
-            'Start an SPL–HL Test to collect participant thresholds and compute preliminary per-frequency averages.',
-            textAlign: TextAlign.center,
-            style: theme.textTheme.bodyMedium?.copyWith(
-              color: scheme.onSurfaceVariant,
-              height: 1.4,
-            ),
-          ),
-          const SizedBox(height: 20),
-          GradientActionButton(
-            enabled: true,
-            label: 'Start SPL–HL Test',
-            icon: Icons.hearing_outlined,
-            onPressed: () async {
-              await Navigator.push(
-                context,
-                MaterialPageRoute<void>(
-                  builder: (_) => const SplTestSetupPage(),
-                ),
-              );
-              if (mounted) await _load();
-            },
           ),
         ],
       ),
@@ -674,7 +611,7 @@ class _SplAnalysisPageState extends State<SplAnalysisPage> {
     final profile = _profileFor(test);
     final displayName = _nameFor(test);
     final count = test.readings.length;
-    final progress = count / 18.0;
+    final progress = count / test.resultCount;
 
     return AccentCard(
       accentGradient: test.complete ? clinical.brandGradient : null,
@@ -751,7 +688,7 @@ class _SplAnalysisPageState extends State<SplAnalysisPage> {
                         children: [
                           MetaTag(
                             icon: Icons.analytics_outlined,
-                            label: '$count/18 results',
+                            label: '$count/${test.resultCount} results',
                           ),
                           if (profile != null) ...[
                             MetaTag(
@@ -893,10 +830,7 @@ class _SplAnalysisPageState extends State<SplAnalysisPage> {
               color: mathColor,
               numerator: const Row(
                 mainAxisSize: MainAxisSize.min,
-                children: [
-                  _MathText('Σ '),
-                  _MathSub('L', 'i'),
-                ],
+                children: [_MathText('Σ '), _MathSub('L', 'i')],
               ),
               denominator: const _MathVar('n'),
             ),
@@ -1037,7 +971,7 @@ class _SplAnalysisPageState extends State<SplAnalysisPage> {
           icon: Icons.functions_rounded,
           showCloseButton: true,
           maxWidth: 420,
-          title: 'Calculation Formulas',
+          title: 'Archived calculations',
           subtitle: 'Reference-gain formula',
           content: Column(
             mainAxisSize: MainAxisSize.min,
@@ -1074,31 +1008,27 @@ class _SplAnalysisPageState extends State<SplAnalysisPage> {
                 (
                   symbol: const _MathVar('L'),
                   title: 'Sound level (dB SPL)',
-                  detail:
-                      'How loud the tone is at the headphones, measured in decibels of sound pressure level.',
+                  detail: 'How loud the tone is at the headphones, measured in decibels of sound pressure level.',
                 ),
                 (
                   symbol: const _MathVar('g'),
                   title: 'App volume (gain)',
-                  detail:
-                      'The app\'s digital tone level, from 0.10 (10%) up to 1.00 (100% full tone).',
+                  detail: 'The app\'s digital tone level, from 0.10 (10%) up to 1.00 (100% full tone).',
                 ),
                 (
                   symbol: const _MathSub('L', 'ref'),
                   title: 'Lab reference loudness',
-                  detail:
-                      'The dB SPL measured in the lab when the app tone is set to full volume (1.00), recorded separately for each ear and frequency.',
+                  detail: 'The dB SPL measured in the lab when the app tone is set to full volume (1.00), recorded separately for each ear and frequency.',
                 ),
                 (
                   symbol: const _MathSub('g', 'ref'),
                   title: 'Reference app volume',
-                  detail:
-                      'Always 1.00 (100% full app tone) — the volume setting where Lref was measured.',
+                  detail: 'Always 1.00 (100% full app tone) — the volume setting where Lref was measured.',
                 ),
               ]),
               const SizedBox(height: 18),
               Text(
-                '2. PARTICIPANT AVERAGE (SPL–HL)',
+                '2. AVERAGE THRESHOLD (dB SPL)',
                 style: theme.textTheme.labelSmall?.copyWith(
                   color: clinical.standardMode,
                   fontWeight: FontWeight.w800,
@@ -1123,33 +1053,28 @@ class _SplAnalysisPageState extends State<SplAnalysisPage> {
                 (
                   symbol: const _MathText('Σ'),
                   title: 'Sum (add together)',
-                  detail:
-                      'Adds up every included participant\'s threshold for that ear and frequency.',
+                  detail: 'Adds up every included participant\'s threshold for that ear and frequency.',
                 ),
                 (
                   symbol: const _MathSub('L', 'i'),
                   title: 'Each participant\'s threshold',
-                  detail:
-                      'The quietest sound level (in dB SPL) that one participant reliably heard in their latest completed test.',
+                  detail: 'The quietest sound level (in dB SPL) that one participant reliably heard in their latest completed test.',
                 ),
                 (
                   symbol: const _MathVar('n'),
                   title: 'Number of participants',
-                  detail:
-                      'How many participants had a valid exact threshold included in this average.',
+                  detail: 'How many participants had a valid exact threshold included in this average.',
                 ),
               ]),
               const SizedBox(height: 10),
               detailNoteCard([
                 (
                   title: 'How each threshold is found',
-                  body:
-                      'Levels change in 5 dB steps: 10 dB quieter after a Yes, and 5 dB louder after a No. A level is confirmed when heard at least twice while stepping upward, with at least half of those upward tries heard.',
+                  body: 'Levels change in 5 dB steps: 10 dB quieter after a Yes, and 5 dB louder after a No. A level is confirmed when heard at least twice while stepping upward, with at least half of those upward tries heard.',
                 ),
                 (
                   title: 'What is left out of the average',
-                  body:
-                      'Incomplete tests, earlier repeat tests by the same participant, and readings that hit the equipment\'s loud/quiet limit (≤ or >) or could not settle.',
+                  body: 'Incomplete tests, earlier repeat tests by the same participant, and readings that hit the equipment\'s loud/quiet limit (≤ or >) or could not settle.',
                 ),
               ]),
             ],
@@ -1186,7 +1111,7 @@ class _SplAnalysisPageState extends State<SplAnalysisPage> {
         .toList();
 
     return SplPage(
-      title: 'SPL–HL Analysis',
+      title: 'Archived SPL–HL results',
       maxWidth: 520,
       actions: [
         Padding(
@@ -1232,6 +1157,7 @@ class _SplAnalysisPageState extends State<SplAnalysisPage> {
                   items: representatives.keys.toList(),
                   selected: _dataset,
                   labelText: 'Calibration dataset',
+                  placeholderTitle: 'Calibration dataset',
                   sheetTitle: 'Calibration datasets',
                   titleBuilder: (id) =>
                       representatives[id]!.calibration.name.isEmpty
@@ -1291,22 +1217,11 @@ class _SplAnalysisPageState extends State<SplAnalysisPage> {
                         ),
                       ),
                     ),
-                    StatusTag(
-                      label: 'Target 15–20',
-                      bg: clinical.standardModeContainer,
-                      fg: clinical.onStandardModeContainer,
-                    ),
                   ],
                 ),
                 const SizedBox(height: 10),
-                GradientProgressBar(
-                  value: (participants.length / 15.0).clamp(0.0, 1.0),
-                  height: 6,
-                  gradient: clinical.brandGradient,
-                ),
-                const SizedBox(height: 10),
                 Text(
-                  'Current arithmetic means in dB SPL are shown separately for each frequency and ear. Tap a value to inspect its sum and count. Repeat visits use only the latest completed test per participant.',
+                  'These historical averages are in dB SPL and do not define 0 dB HL. Repeat visits use only the latest completed test per participant.',
                   style: theme.textTheme.bodySmall?.copyWith(
                     color: scheme.onSurfaceVariant,
                     height: 1.4,
@@ -1318,7 +1233,7 @@ class _SplAnalysisPageState extends State<SplAnalysisPage> {
           const SizedBox(height: 22),
 
           SectionHeader(
-            title: 'CURRENT AVERAGE',
+            title: 'ARCHIVED AVERAGES',
             accentColor: clinical.standardMode,
           ),
           const SizedBox(height: 10),
@@ -1430,10 +1345,8 @@ class _MathOp extends StatelessWidget {
   final String text;
 
   @override
-  Widget build(BuildContext context) => Text(
-    text,
-    style: const TextStyle(fontWeight: FontWeight.w600),
-  );
+  Widget build(BuildContext context) =>
+      Text(text, style: const TextStyle(fontWeight: FontWeight.w600));
 }
 
 class _MathVar extends StatelessWidget {
@@ -1569,14 +1482,8 @@ class _MathPower extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Padding(
-          padding: const EdgeInsets.only(top: 12),
-          child: base,
-        ),
-        Padding(
-          padding: const EdgeInsets.only(left: 2),
-          child: exponent,
-        ),
+        Padding(padding: const EdgeInsets.only(top: 12), child: base),
+        Padding(padding: const EdgeInsets.only(left: 2), child: exponent),
       ],
     );
   }

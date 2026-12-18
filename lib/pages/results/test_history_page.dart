@@ -1,3 +1,4 @@
+import 'package:mobile_hearing_app/logic/assessment_shared/assessment_score.dart';
 import 'package:flutter/material.dart';
 import 'package:mobile_hearing_app/app/theme/app_theme.dart';
 import 'package:mobile_hearing_app/data/participants/participant_repository.dart';
@@ -13,11 +14,15 @@ class HistoryTab extends StatefulWidget {
     this.grouped = false,
     this.participantId,
     this.title,
+    this.initialType,
+    this.initialDay,
   });
 
   final bool grouped;
   final String? participantId;
   final String? title;
+  final String? initialType;
+  final DateTime? initialDay;
 
   @override
   State<HistoryTab> createState() => _HistoryTabState();
@@ -25,10 +30,40 @@ class HistoryTab extends StatefulWidget {
 
 class _HistoryTabState extends State<HistoryTab> {
   Map<String, ParticipantProfile> _profiles = {};
+  String _query = '';
+  String? _type;
+  DateTime? _day;
+  final _search = TextEditingController();
+
+  @override
+  void dispose() {
+    _search.dispose();
+    super.dispose();
+  }
+
+  Future<void> _selectDate() async {
+    final today = DateTime.now();
+    final selected = await showDatePicker(
+      context: context,
+      initialDate: _day ?? today,
+      firstDate: DateTime(1970),
+      lastDate: today,
+    );
+    if (mounted && selected != null) setState(() => _day = selected);
+  }
+
+  bool _matches(Map<String, dynamic> result) {
+    if (_type != null && result['type'] != _type) return false;
+    if (_day == null) return true;
+    final time = _resultTime(result)?.toLocal();
+    return time != null && DateUtils.isSameDay(_day, time);
+  }
 
   @override
   void initState() {
     super.initState();
+    _type = widget.initialType;
+    _day = widget.initialDay;
     _load();
   }
 
@@ -73,42 +108,37 @@ class _HistoryTabState extends State<HistoryTab> {
     final palette = theme.extension<ClinicalPalette>() ?? ClinicalPalette.light;
     final canPop = Navigator.canPop(context);
 
+    final activeId = widget.participantId;
+    ParticipantProfile? participant = _profiles[activeId];
     final groups = <String, List<Map<String, dynamic>>>{};
     for (final result in globalTestHistory) {
-      final id = ParticipantProfile.fromResult(result)?.id ?? '';
+      final snapshot = ParticipantProfile.fromResult(result);
+      final id = snapshot?.id ?? '';
+      if (!widget.grouped && id != activeId) continue;
+      if (!widget.grouped) participant ??= snapshot;
+      if (!_matches(result)) continue;
       groups.putIfAbsent(id, () => []).add(result);
     }
 
-    final entries = groups.entries.toList()
-      ..sort((a, b) {
-        final aLatest = a.value
-            .map(_resultTime)
-            .whereType<DateTime>()
-            .fold<int>(
-              0,
-              (maxMs, dt) => dt.millisecondsSinceEpoch > maxMs
-                  ? dt.millisecondsSinceEpoch
-                  : maxMs,
-            );
-        final bLatest = b.value
-            .map(_resultTime)
-            .whereType<DateTime>()
-            .fold<int>(
-              0,
-              (maxMs, dt) => dt.millisecondsSinceEpoch > maxMs
-                  ? dt.millisecondsSinceEpoch
-                  : maxMs,
-            );
-        return bLatest.compareTo(aLatest);
+    if (_query.isNotEmpty && widget.grouped) {
+      groups.removeWhere((id, records) {
+        final profile =
+            _profiles[id] ?? ParticipantProfile.fromResult(records.first);
+        final name = profile?.name ?? 'Unassigned records';
+        return !'$name $id'.toLowerCase().contains(_query);
       });
-
-    final results = List<Map<String, dynamic>>.of(
-      groups[widget.participantId ?? ''] ?? [],
-    )..sort(_compareResultsDesc);
+    }
+    for (final records in groups.values) {
+      records.sort(_compareResultsDesc);
+    }
+    final entries = groups.entries.toList()
+      ..sort((a, b) => _compareResultsDesc(a.value.first, b.value.first));
+    final results = groups[activeId ?? ''] ?? const <Map<String, dynamic>>[];
 
     final isEmpty = widget.grouped ? entries.isEmpty : results.isEmpty;
     final pageTitle =
         widget.title ?? (widget.grouped ? 'All test history' : 'History');
+    final filtered = _type != null || _day != null || _query.isNotEmpty;
 
     return Scaffold(
       backgroundColor: scheme.surface,
@@ -124,6 +154,29 @@ class _HistoryTabState extends State<HistoryTab> {
           pageTitle,
           style: const TextStyle(fontWeight: FontWeight.w700),
         ),
+        actions: [
+          PopupMenuButton<String>(
+            tooltip: 'Filter assessments',
+            icon: Icon(filtered ? Icons.filter_alt : Icons.filter_alt_outlined),
+            onSelected: (value) {
+              if (value == 'date') {
+                _selectDate();
+              } else {
+                setState(() => _type = value == 'all' ? null : value);
+              }
+            },
+            itemBuilder: (_) => const [
+              PopupMenuItem(value: 'all', child: Text('All assessments')),
+              PopupMenuItem(
+                value: 'standard',
+                child: Text('Standard Audiometry'),
+              ),
+              PopupMenuItem(value: 'fs_test', child: Text('FS Test Battery')),
+              PopupMenuDivider(),
+              PopupMenuItem(value: 'date', child: Text('Choose date')),
+            ],
+          ),
+        ],
         backgroundColor: Colors.transparent,
         elevation: 0,
       ),
@@ -132,83 +185,162 @@ class _HistoryTabState extends State<HistoryTab> {
           alignment: Alignment.topCenter,
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 480),
-            child: isEmpty
-                ? _EmptyHistoryView(grouped: widget.grouped)
-                : ListView.separated(
-                    padding: const EdgeInsets.fromLTRB(20, 12, 20, 28),
-                    itemCount:
-                        (widget.grouped ? entries.length : results.length) + 1,
-                    separatorBuilder: (_, index) =>
-                        SizedBox(height: index == 0 ? 12 : 14),
-                    itemBuilder: (context, index) {
-                      if (index == 0) {
-                        final count = widget.grouped
-                            ? entries.length
-                            : results.length;
-                        final unit = widget.grouped
-                            ? (count == 1 ? 'participant' : 'participants')
-                            : (count == 1 ? 'test' : 'tests');
-                        return Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            SectionHeader(
-                              title: widget.grouped
-                                  ? 'PARTICIPANTS'
-                                  : 'TEST RECORDS',
-                              accentColor: palette.standardMode,
-                            ),
-                            StatusTag(
-                              label: '$count $unit',
-                              bg: palette.standardModeContainer,
-                              fg: palette.onStandardModeContainer,
-                            ),
-                          ],
-                        );
-                      }
-
-                      if (widget.grouped) {
-                        final group = entries[index - 1];
-                        final p =
-                            _profiles[group.key] ??
-                            ParticipantProfile.fromResult(group.value.first);
-                        final name = p?.name ?? 'Unassigned records';
-                        final sortedGroup = List<Map<String, dynamic>>.of(
-                          group.value,
-                        )..sort(_compareResultsDesc);
-                        final latest = sortedGroup.isNotEmpty
-                            ? _formattedResultTime(sortedGroup.first)
-                            : null;
-
-                        return _ParticipantHistoryCard(
-                          name: name,
-                          participant: p,
-                          testCount: group.value.length,
-                          latestLabel: latest,
-                          onTap: () => Navigator.push(
-                            context,
-                            MaterialPageRoute(
-                              builder: (_) => HistoryTab(
-                                participantId: group.key,
-                                title: name,
-                              ),
-                            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 6, 20, 8),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      if (widget.grouped)
+                        TextField(
+                          controller: _search,
+                          onChanged: (value) => setState(
+                            () => _query = value.trim().toLowerCase(),
                           ),
-                        );
-                      }
-
-                      final r = results[index - 1];
-                      return _TestRecordCard(
-                        result: r,
-                        timeLabel: _formattedResultTime(r),
-                        onTap: () => Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                            builder: (_) => ScoreGaugeScreen(data: r),
+                          decoration: InputDecoration(
+                            labelText: 'Search participants',
+                            prefixIcon: const Icon(Icons.search_rounded),
+                            suffixIcon: _search.text.isEmpty
+                                ? null
+                                : IconButton(
+                                    icon: const Icon(Icons.close_rounded),
+                                    tooltip: 'Clear search',
+                                    onPressed: () => setState(() {
+                                      _search.clear();
+                                      _query = '';
+                                    }),
+                                  ),
+                          ),
+                        )
+                      else if (participant != null)
+                        Text(
+                          widget.title == null
+                              ? '${participant.name} · ${participant.shortId}'
+                              : participant.shortId,
+                          style: theme.textTheme.titleSmall?.copyWith(
+                            color: scheme.onSurfaceVariant,
                           ),
                         ),
-                      );
-                    },
+                      if (_day != null || _type != null)
+                        Wrap(
+                          spacing: 8,
+                          children: [
+                            if (_type != null)
+                              InputChip(
+                                label: Text(
+                                  _type == 'standard'
+                                      ? 'Standard Audiometry'
+                                      : 'FS Test Battery',
+                                ),
+                                onDeleted: () => setState(() => _type = null),
+                              ),
+                            if (_day != null)
+                              InputChip(
+                                label: Text(
+                                  MaterialLocalizations.of(context)
+                                      .formatMediumDate(_day!),
+                                ),
+                                onDeleted: () => setState(() => _day = null),
+                              ),
+                          ],
+                        ),
+                    ],
                   ),
+                ),
+                Expanded(
+                  child: isEmpty
+                      ? Center(
+                          child: SingleChildScrollView(
+                            child: _EmptyHistoryView(
+                              filtered
+                                  ? 'No matching assessments'
+                                  : widget.grouped
+                                  ? 'No assessments yet'
+                                  : 'No assessments for this participant yet',
+                            ),
+                          ),
+                        )
+                      : ListView.separated(
+                          padding: const EdgeInsets.fromLTRB(20, 12, 20, 28),
+                          itemCount:
+                              (widget.grouped
+                                  ? entries.length
+                                  : results.length) +
+                              1,
+                          separatorBuilder: (_, index) =>
+                              SizedBox(height: index == 0 ? 12 : 14),
+                          itemBuilder: (context, index) {
+                            if (index == 0) {
+                              final count = widget.grouped
+                                  ? entries.length
+                                  : results.length;
+                              final unit = widget.grouped
+                                  ? (count == 1
+                                        ? 'participant'
+                                        : 'participants')
+                                  : (count == 1 ? 'test' : 'tests');
+                              return SectionHeader(
+                                title: widget.grouped
+                                    ? 'PARTICIPANTS'
+                                    : 'TEST RECORDS',
+                                accentColor: palette.standardMode,
+                                trailing: StatusTag(
+                                  label: '$count $unit',
+                                  bg: palette.standardModeContainer,
+                                  fg: palette.onStandardModeContainer,
+                                ),
+                              );
+                            }
+
+                            if (widget.grouped) {
+                              final group = entries[index - 1];
+                              final p =
+                                  _profiles[group.key] ??
+                                  ParticipantProfile.fromResult(
+                                    group.value.first,
+                                  );
+                              final name = p?.name ?? 'Unassigned records';
+                              final latest = _formattedResultTime(
+                                group.value.first,
+                              );
+
+                              return _ParticipantHistoryCard(
+                                name: name,
+                                participant: p,
+                                testCount: group.value.length,
+                                latestLabel: latest,
+                                onTap: () => Navigator.push(
+                                  context,
+                                  MaterialPageRoute(
+                                    builder: (_) => HistoryTab(
+                                      participantId: group.key,
+                                      title: name,
+                                      initialType: _type,
+                                      initialDay: _day,
+                                    ),
+                                  ),
+                                ),
+                              );
+                            }
+
+                            final r = results[index - 1];
+                            return _TestRecordCard(
+                              result: r,
+                              timeLabel: _formattedResultTime(r),
+                              onTap: () => Navigator.push(
+                                context,
+                                MaterialPageRoute(
+                                  builder: (_) => ScoreGaugeScreen(data: r),
+                                ),
+                              ),
+                            );
+                          },
+                        ),
+                ),
+              ],
+            ),
           ),
         ),
       ),
@@ -217,9 +349,8 @@ class _HistoryTabState extends State<HistoryTab> {
 }
 
 class _EmptyHistoryView extends StatelessWidget {
-  const _EmptyHistoryView({required this.grouped});
-
-  final bool grouped;
+  const _EmptyHistoryView(this.message);
+  final String message;
 
   @override
   Widget build(BuildContext context) {
@@ -255,22 +386,11 @@ class _EmptyHistoryView extends StatelessWidget {
                 ),
                 const SizedBox(height: 18),
                 Text(
-                  'No test yet',
+                  message,
                   textAlign: TextAlign.center,
                   style: theme.textTheme.titleMedium?.copyWith(
                     fontWeight: FontWeight.w800,
                     color: scheme.onSurface,
-                  ),
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  grouped
-                      ? 'Completed assessments from participants will appear here for review.'
-                      : 'Complete a listening assessment to view your scores and audiogram reports here.',
-                  textAlign: TextAlign.center,
-                  style: theme.textTheme.bodyMedium?.copyWith(
-                    color: scheme.onSurfaceVariant,
-                    height: 1.4,
                   ),
                 ),
               ],
@@ -345,6 +465,10 @@ class _ParticipantHistoryCard extends StatelessWidget {
                         ),
                         if (participant != null) ...[
                           MetaTag(
+                            icon: Icons.badge_outlined,
+                            label: participant!.shortId,
+                          ),
+                          MetaTag(
                             icon: Icons.person_outline_rounded,
                             label: participant!.gender.label,
                           ),
@@ -409,7 +533,7 @@ class _TestRecordCard extends StatelessWidget {
     final scheme = theme.colorScheme;
     final palette = theme.extension<ClinicalPalette>() ?? ClinicalPalette.light;
     final isFs = result['type'] == 'fs_test';
-    final statusText = result['status']?.toString().trim();
+    final statusText = isFs ? result['status']?.toString().trim() : null;
 
     final accentGradient = isFs
         ? LinearGradient(
@@ -430,77 +554,96 @@ class _TestRecordCard extends StatelessWidget {
         ? palette.onFsModeContainer
         : palette.onStandardModeContainer;
 
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        borderRadius: BorderRadius.circular(22),
-        onTap: onTap,
-        child: AccentCard(
-          accentGradient: accentGradient,
-          padding: const EdgeInsets.all(18),
-          child: Row(
-            children: [
-              Container(
-                width: 50,
-                height: 50,
-                decoration: BoxDecoration(
-                  color: iconBg,
-                  borderRadius: BorderRadius.circular(15),
-                  border: Border.all(color: iconColor.withValues(alpha: 0.16)),
-                ),
-                child: Icon(
-                  isFs ? Icons.analytics_outlined : Icons.graphic_eq_rounded,
-                  color: iconColor,
-                  size: 24,
-                ),
-              ),
-              const SizedBox(width: 14),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    StatusTag(
-                      label: isFs ? 'FS Test Battery' : 'Standard Audiometry',
-                      bg: iconBg,
-                      fg: badgeFg,
-                      icon: isFs
-                          ? Icons.analytics_outlined
-                          : Icons.graphic_eq_rounded,
-                    ),
-                    const SizedBox(height: 8),
-                    Text(
-                      timeLabel,
-                      style: theme.textTheme.titleSmall?.copyWith(
-                        color: scheme.onSurface,
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: -0.1,
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        // Drop the duplicate icon before it crowds the score and assessment name.
+        const chromeWidth = 43 + 64 + 44; // Card insets, leading icon, arrow.
+        final showIcon =
+            constraints.maxWidth - chromeWidth >=
+            MediaQuery.textScalerOf(context).scale(160);
+        return Material(
+          color: Colors.transparent,
+          child: InkWell(
+            borderRadius: BorderRadius.circular(22),
+            onTap: onTap,
+            child: AccentCard(
+              accentGradient: accentGradient,
+              padding: const EdgeInsets.all(18),
+              child: Row(
+                children: [
+                  if (showIcon) ...[
+                    Container(
+                      width: 50,
+                      height: 50,
+                      decoration: BoxDecoration(
+                        color: iconBg,
+                        borderRadius: BorderRadius.circular(15),
+                        border: Border.all(
+                          color: iconColor.withValues(alpha: 0.16),
+                        ),
+                      ),
+                      child: Icon(
+                        isFs
+                            ? Icons.analytics_outlined
+                            : Icons.graphic_eq_rounded,
+                        color: iconColor,
+                        size: 24,
                       ),
                     ),
-                    const SizedBox(height: 8),
-                    Wrap(
-                      spacing: 6,
-                      runSpacing: 6,
+                    const SizedBox(width: 14),
+                  ],
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        MetaTag(
-                          icon: Icons.speed_rounded,
-                          label: 'Score: ${result['score'] ?? 0}',
+                        StatusTag(
+                          allowWrap: true,
+                          label: isFs
+                              ? 'FS Test Battery'
+                              : 'Standard Audiometry',
+                          bg: iconBg,
+                          fg: badgeFg,
+                          icon: isFs
+                              ? Icons.analytics_outlined
+                              : Icons.graphic_eq_rounded,
                         ),
-                        if (statusText != null && statusText.isNotEmpty)
-                          MetaTag(
-                            icon: Icons.info_outline_rounded,
-                            label: statusText,
+                        const SizedBox(height: 8),
+                        Text(
+                          timeLabel,
+                          style: theme.textTheme.titleSmall?.copyWith(
+                            color: scheme.onSurface,
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: -0.1,
                           ),
+                        ),
+                        const SizedBox(height: 8),
+                        Wrap(
+                          spacing: 6,
+                          runSpacing: 6,
+                          children: [
+                            MetaTag(
+                              icon: Icons.speed_rounded,
+                              label: assessmentScoreLabel(result),
+                              allowWrap: true,
+                            ),
+                            if (statusText != null && statusText.isNotEmpty)
+                              MetaTag(
+                                icon: Icons.info_outline_rounded,
+                                label: statusText,
+                              ),
+                          ],
+                        ),
                       ],
                     ),
-                  ],
-                ),
+                  ),
+                  const SizedBox(width: 10),
+                  _TrailingArrow(color: scheme.onSurface),
+                ],
               ),
-              const SizedBox(width: 10),
-              _TrailingArrow(color: scheme.onSurface),
-            ],
+            ),
           ),
-        ),
-      ),
+        );
+      },
     );
   }
 }

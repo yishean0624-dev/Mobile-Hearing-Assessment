@@ -1,17 +1,10 @@
+import 'package:mobile_hearing_app/logic/assessment_shared/frequencies.dart';
 import 'package:flutter/material.dart';
 
 class AudiogramPainter extends CustomPainter {
-  static const List<String> frequencies = [
-    '250',
-    '500',
-    '1000',
-    '1500',
-    '2000',
-    '3000',
-    '4000',
-    '6000',
-    '8000',
-  ];
+  static final frequencies = List<String>.unmodifiable(
+    assessmentFrequencies.map((hz) => '$hz'),
+  );
 
   final Map<String, dynamic> l;
   final Map<String, dynamic> r;
@@ -84,12 +77,6 @@ class AudiogramPainter extends CustomPainter {
       ..color = resolvedSurface
       ..style = PaintingStyle.fill;
 
-    // Subtle normal-range reference band (0-25 relative)
-    canvas.drawRect(
-      Rect.fromLTWH(0, 0, size.width, size.height * 0.25),
-      Paint()..color = resolvedLeft.withValues(alpha: 0.045),
-    );
-
     // Vertical frequency grid lines and labels
     for (int i = 0; i < frequencies.length; i++) {
       final freqKey = frequencies[i];
@@ -119,8 +106,6 @@ class AudiogramPainter extends CustomPainter {
 
       final label = freqKey.length >= 4 && freqKey.endsWith('000')
           ? '${freqKey[0]}k'
-          : freqKey == '1500'
-          ? '1.5k'
           : freqKey;
       final tp = TextPainter(
         text: TextSpan(
@@ -171,13 +156,19 @@ class AudiogramPainter extends CustomPainter {
           final v = raw.toDouble().clamp(0.0, 1.0);
           pts.add((
             key,
-            Offset((size.width / (frequencies.length - 1)) * i, v * size.height),
+            Offset(
+              (size.width / (frequencies.length - 1)) * i,
+              v * size.height,
+            ),
           ));
         }
       }
 
       for (int i = 0; i < pts.length - 1; i++) {
-        canvas.drawLine(pts[i].$2, pts[i + 1].$2, paint);
+        if (frequencies.indexOf(pts[i + 1].$1) ==
+            frequencies.indexOf(pts[i].$1) + 1) {
+          canvas.drawLine(pts[i].$2, pts[i + 1].$2, paint);
+        }
       }
 
       for (final (key, pt) in pts) {

@@ -161,11 +161,6 @@ class _CalibrationHistoryPageState extends State<CalibrationHistoryPage> {
   }
 
   Future<void> _restore(CalibrationRun run) async {
-    if (run.includesMasking) {
-      throw const UserMessage(
-        'Historical masking runs can be viewed and exported only. Start a new tone-only run for measurements.',
-      );
-    }
     final metadata = await CalibrationMetadata.detect();
     if (run.equipment['Audio pack identifier'] !=
         metadata['Audio pack identifier']) {

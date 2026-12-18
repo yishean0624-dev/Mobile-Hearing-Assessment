@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:mobile_hearing_app/widgets/assessments/listening_layout.dart';
 import 'package:mobile_hearing_app/app/theme/app_theme.dart';
 import 'package:mobile_hearing_app/logic/assessment_shared/test_mode.dart';
 import 'package:mobile_hearing_app/core/utils/app_translations.dart';
@@ -10,7 +11,6 @@ class AudiometryTestView extends StatelessWidget {
     required this.mode,
     required this.left,
     required this.isNotchPhase,
-    required this.confidence,
     required this.isPlaying,
     required this.pendingTone,
     required this.manuallyStopped,
@@ -32,7 +32,6 @@ class AudiometryTestView extends StatelessWidget {
   final TestMode mode;
   final bool left;
   final bool isNotchPhase;
-  final double confidence;
   final bool isPlaying;
   final bool pendingTone;
   final bool manuallyStopped;
@@ -52,6 +51,7 @@ class AudiometryTestView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final layout = ListeningLayout.of(context);
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final palette = theme.extension<ClinicalPalette>() ?? ClinicalPalette.light;
@@ -91,10 +91,10 @@ class AudiometryTestView extends StatelessWidget {
 
     final String? statusLabel = showingPlaying
         ? 'Playing'
-        : awaitingResponse
-        ? null
         : manuallyStopped
         ? 'Stopped'
+        : awaitingResponse
+        ? null
         : (!headphonesConnected || suspended)
         ? 'Paused'
         : pendingTone
@@ -119,6 +119,8 @@ class AudiometryTestView extends StatelessWidget {
 
     final listeningPrompt = showingPlaying
         ? t('playing_tone')
+        : manuallyStopped && awaitingResponse
+        ? 'Tone stopped. Did you hear it?'
         : awaitingResponse
         ? 'Tone finished. Did you hear it?'
         : manuallyStopped
@@ -129,38 +131,27 @@ class AudiometryTestView extends StatelessWidget {
         ? 'Preparing next tone...'
         : 'Audio stopped.';
 
-    final progressGradient = isFs
-        ? LinearGradient(
-            colors: [
-              palette.fsMode,
-              Color.lerp(palette.fsMode, palette.standardMode, 0.45)!,
-            ],
-          )
-        : palette.brandGradient;
-    final progressPct = (confidence.clamp(0.0, 1.0) * 100).toInt();
-
     return Align(
       alignment: Alignment.topCenter,
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 480),
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(20, 8, 20, 28),
+          padding: layout.pagePadding,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               if (simulation) ...[
                 const SimulationBanner(
-                  message:
-                      'Simulation — Skip fills example values. Results are not saved to history.',
+                  message: 'Simulation — Skip fills example values. Results are not saved to history.',
                 ),
-                const SizedBox(height: 14),
+                SizedBox(height: layout.gap),
               ],
               if (checkingAssets) ...[
                 ClipRRect(
                   borderRadius: BorderRadius.circular(999),
                   child: const LinearProgressIndicator(minHeight: 4),
                 ),
-                const SizedBox(height: 12),
+                SizedBox(height: layout.gap),
               ],
 
               // Tidy 2-segment Ear Stepper
@@ -170,38 +161,8 @@ class AudiometryTestView extends StatelessWidget {
                 accentContainer: modeContainer,
                 onAccentContainer: onModeContainer,
               ),
-              const SizedBox(height: 12),
-
-              // Gradient progress bar
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Text(
-                    'Progress',
-                    style: theme.textTheme.labelSmall?.copyWith(
-                      color: scheme.onSurfaceVariant,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                  Text(
-                    '$progressPct%',
-                    style: theme.textTheme.labelSmall?.copyWith(
-                      color: modeColor,
-                      fontWeight: FontWeight.w800,
-                      fontFeatures: const [FontFeature.tabularFigures()],
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 6),
-              GradientProgressBar(
-                value: confidence,
-                height: 6,
-                gradient: progressGradient,
-              ),
-
               if (isFs) ...[
-                const SizedBox(height: 14),
+                SizedBox(height: layout.gap),
                 Container(
                   padding: const EdgeInsets.symmetric(
                     horizontal: 14,
@@ -252,12 +213,12 @@ class AudiometryTestView extends StatelessWidget {
                 ),
               ],
 
-              const SizedBox(height: 16),
+              SizedBox(height: layout.gap),
 
               // Unified listening & response card (matches StandardPractice)
               AccentCard(
                 accentGradient: accentGradient,
-                padding: const EdgeInsets.all(20),
+                padding: layout.cardPadding,
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
@@ -287,11 +248,12 @@ class AudiometryTestView extends StatelessWidget {
                         ),
                       ],
                     ),
-                    const SizedBox(height: 12),
+                    SizedBox(height: layout.gap),
 
                     // Unified pulsing headphones tone-playing emblem
                     Center(
                       child: TonePlaybackEmblem(
+                        size: layout.emblem,
                         playing: showingPlaying,
                         highlighted: awaitingResponse,
                         preparing: pendingTone && !showingPlaying,
@@ -299,7 +261,7 @@ class AudiometryTestView extends StatelessWidget {
                         accentContainer: modeContainer,
                       ),
                     ),
-                    const SizedBox(height: 10),
+                    SizedBox(height: layout.gap),
                     AnimatedSwitcher(
                       duration: const Duration(milliseconds: 220),
                       switchInCurve: Curves.easeOutCubic,
@@ -316,7 +278,7 @@ class AudiometryTestView extends StatelessWidget {
                         ),
                       ),
                     ),
-                    const SizedBox(height: 16),
+                    SizedBox(height: layout.gap),
 
                     // Single clean TonePlaybackButton (same control as Practice Mode)
                     if (canShowRetry)
@@ -338,7 +300,9 @@ class AudiometryTestView extends StatelessWidget {
                       TonePlaybackButton(
                         playing: isToneActiveOrScheduled,
                         enabled: canResume,
-                        playLabel: isToneFinished ? 'Tone played' : 'Resume tone',
+                        playLabel: isToneFinished
+                            ? 'Tone played'
+                            : 'Resume tone',
                         playIcon: isToneFinished
                             ? Icons.check_rounded
                             : Icons.play_arrow_rounded,
@@ -362,7 +326,7 @@ class AudiometryTestView extends StatelessWidget {
                       ),
 
                     Divider(
-                      height: 28,
+                      height: layout.gap * 2,
                       color: scheme.outlineVariant.withValues(alpha: 0.55),
                     ),
 
@@ -373,15 +337,7 @@ class AudiometryTestView extends StatelessWidget {
                         fontWeight: FontWeight.w800,
                       ),
                     ),
-                    const SizedBox(height: 4),
-                    Text(
-                      'Choose YES if you heard the tone, even if it was faint.',
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: scheme.onSurfaceVariant,
-                        height: 1.35,
-                      ),
-                    ),
-                    const SizedBox(height: 14),
+                    SizedBox(height: layout.gap),
                     Row(
                       children: [
                         Expanded(
@@ -474,7 +430,9 @@ class _EarSegmentBar extends StatelessWidget {
       decoration: BoxDecoration(
         color: scheme.surfaceContainerLow,
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: scheme.outlineVariant.withValues(alpha: 0.65)),
+        border: Border.all(
+          color: scheme.outlineVariant.withValues(alpha: 0.65),
+        ),
       ),
       child: Row(
         children: [

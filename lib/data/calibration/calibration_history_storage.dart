@@ -26,11 +26,7 @@ class CalibrationHistoryStorage {
     final selectedRun = runs[selected];
     return CalibrationHistory(
       runs,
-      selectedRun != null &&
-              !selectedRun.includesMasking &&
-              selectedRun.nextIndex == 180
-          ? selected
-          : null,
+      selectedRun?.canBeDefault == true ? selected : null,
       deletedIds: Set<String>.from(data['deletedIds'] as List? ?? []),
     );
   }
@@ -49,12 +45,7 @@ class CalibrationHistoryStorage {
         _key,
         jsonEncode({
           'schemaVersion': 1,
-          'defaultId':
-              selectedRun != null &&
-                  !selectedRun.includesMasking &&
-                  selectedRun.nextIndex == 180
-              ? selected
-              : null,
+          'defaultId': selectedRun?.canBeDefault == true ? selected : null,
           'deletedIds': history.deletedIds.toList(),
           'runs': history.runs.map((id, run) => MapEntry(id, run.toJson())),
         }),
@@ -119,7 +110,7 @@ class CalibrationHistoryStorage {
       }
       if (id != null) {
         final run = history.runs[id]!;
-        if (run.includesMasking || run.nextIndex != 180) {
+        if (!run.canBeDefault) {
           throw ArgumentError('Complete tone readings are required');
         }
       }

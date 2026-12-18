@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:mobile_hearing_app/logic/spl_hl/hearing_level.dart';
 import 'package:mobile_hearing_app/app/theme/app_theme.dart';
 import 'package:mobile_hearing_app/logic/calibration/calibration_run.dart';
 import 'package:mobile_hearing_app/widgets/shared/clinical_ui_components.dart';
@@ -68,77 +69,6 @@ class CalibrationErrorBanner extends StatelessWidget {
   }
 }
 
-class CalibrationTransitionCallout extends StatelessWidget {
-  const CalibrationTransitionCallout({
-    super.key,
-    required this.title,
-    required this.message,
-    required this.icon,
-    required this.accentColor,
-    required this.containerColor,
-    required this.onContainerColor,
-  });
-
-  final String title;
-  final String message;
-  final IconData icon;
-  final Color accentColor;
-  final Color containerColor;
-  final Color onContainerColor;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-
-    return Container(
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: containerColor.withValues(alpha: 0.65),
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: accentColor.withValues(alpha: 0.3)),
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Container(
-            width: 34,
-            height: 34,
-            decoration: BoxDecoration(
-              color: accentColor.withValues(alpha: 0.14),
-              borderRadius: BorderRadius.circular(10),
-            ),
-            child: Icon(icon, size: 19, color: onContainerColor),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  title,
-                  style: theme.textTheme.labelLarge?.copyWith(
-                    color: onContainerColor,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-                const SizedBox(height: 3),
-                Text(
-                  message,
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: onContainerColor,
-                    height: 1.4,
-                    fontWeight: FontWeight.w500,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
 class CalibrationProgressCard extends StatelessWidget {
   const CalibrationProgressCard({
     super.key,
@@ -153,32 +83,14 @@ class CalibrationProgressCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    final clinical =
-        theme.extension<ClinicalPalette>() ?? ClinicalPalette.light;
-
     final savedCount = run.readings.length;
     final progress = savedCount / run.totalCount;
-    final isComplete = savedCount >= run.totalCount;
-    final activeIndex = currentIndex ?? run.nextIndex;
-    final inMasking =
-        run.includesMasking &&
-        activeIndex < run.totalCount &&
-        CalibrationRun.isMasking(activeIndex);
-
     final toneLeft = run.readings.keys
-        .where(
-          (i) => !CalibrationRun.isMasking(i) && CalibrationRun.ear(i) == 'Left',
-        )
+        .where((i) => !run.layout.isMasking(i) && run.layout.ear(i) == 'Left')
         .length;
     final toneRight = run.readings.keys
-        .where(
-          (i) =>
-              !CalibrationRun.isMasking(i) && CalibrationRun.ear(i) == 'Right',
-        )
+        .where((i) => !run.layout.isMasking(i) && run.layout.ear(i) == 'Right')
         .length;
-    final toneCount = toneLeft + toneRight;
-    final maskCount = run.readings.keys.where(CalibrationRun.isMasking).length;
-
     return AccentCard(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
       child: Column(
@@ -204,24 +116,10 @@ class CalibrationProgressCard extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 8),
-          ClipRRect(
-            borderRadius: BorderRadius.circular(8),
-            child: LinearProgressIndicator(
-              value: progress,
-              minHeight: 6,
-              backgroundColor: scheme.surfaceContainerHigh,
-              valueColor: AlwaysStoppedAnimation<Color>(
-                isComplete
-                    ? clinical.standardMode
-                    : (inMasking ? clinical.fsMode : clinical.standardMode),
-              ),
-            ),
-          ),
+          GradientProgressBar(value: progress, height: 6),
           const SizedBox(height: 6),
           Text(
-            run.includesMasking
-                ? 'Tone $toneCount/180 · Masking $maskCount/180'
-                : 'Left $toneLeft/90 · Right $toneRight/90',
+            'Left $toneLeft/${run.layout.perEar} · Right $toneRight/${run.layout.perEar}',
             style: theme.textTheme.labelSmall?.copyWith(
               color: scheme.onSurfaceVariant,
               fontWeight: FontWeight.w600,
@@ -300,17 +198,17 @@ class CalibrationVolumeLevelBar extends StatelessWidget {
 
 enum _EarFilter { all, left, right }
 
-enum _TestFilter { all, tone, masking }
-
 class CalibrationReadingsSheet extends StatefulWidget {
   const CalibrationReadingsSheet({
     super.key,
     required this.run,
     required this.currentIndex,
+    this.references,
   });
 
   final CalibrationRun run;
   final int currentIndex;
+  final HearingLevel? references;
 
   @override
   State<CalibrationReadingsSheet> createState() =>
@@ -319,7 +217,6 @@ class CalibrationReadingsSheet extends StatefulWidget {
 
 class _CalibrationReadingsSheetState extends State<CalibrationReadingsSheet> {
   _EarFilter _earFilter = _EarFilter.all;
-  _TestFilter _testFilter = _TestFilter.all;
 
   @override
   Widget build(BuildContext context) {
@@ -328,19 +225,13 @@ class _CalibrationReadingsSheetState extends State<CalibrationReadingsSheet> {
     final clinical =
         theme.extension<ClinicalPalette>() ?? ClinicalPalette.light;
 
-    final allKeys = widget.run.readings.keys.toList()..sort();
-    final testFilteredKeys = allKeys.where((i) {
-      return switch (_testFilter) {
-        _TestFilter.all => true,
-        _TestFilter.tone => !CalibrationRun.isMasking(i),
-        _TestFilter.masking => CalibrationRun.isMasking(i),
-      };
-    }).toList();
-    final filteredKeys = testFilteredKeys.where((i) {
+    final run = widget.run;
+    final allKeys = run.currentFrequencyIndices;
+    final filteredKeys = allKeys.where((i) {
       return switch (_earFilter) {
         _EarFilter.all => true,
-        _EarFilter.left => CalibrationRun.ear(i) == 'Left',
-        _EarFilter.right => CalibrationRun.ear(i) == 'Right',
+        _EarFilter.left => run.layout.ear(i) == 'Left',
+        _EarFilter.right => run.layout.ear(i) == 'Right',
       };
     }).toList();
 
@@ -366,23 +257,11 @@ class _CalibrationReadingsSheetState extends State<CalibrationReadingsSheet> {
               child: Row(
                 children: [
                   Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'Recorded Readings',
-                          style: theme.textTheme.titleLarge?.copyWith(
-                            fontWeight: FontWeight.w800,
-                          ),
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          'Select a recorded reading to edit or replay',
-                          style: theme.textTheme.bodySmall?.copyWith(
-                            color: scheme.onSurfaceVariant,
-                          ),
-                        ),
-                      ],
+                    child: Text(
+                      'Recorded Readings',
+                      style: theme.textTheme.titleLarge?.copyWith(
+                        fontWeight: FontWeight.w800,
+                      ),
                     ),
                   ),
                   IconButton(
@@ -393,38 +272,6 @@ class _CalibrationReadingsSheetState extends State<CalibrationReadingsSheet> {
               ),
             ),
             if (allKeys.isNotEmpty) ...[
-              if (widget.run.includesMasking)
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 4, 20, 8),
-                  child: Wrap(
-                    spacing: 8,
-                    runSpacing: 6,
-                    children: [
-                      ChoiceChip(
-                        label: Text('All tests (${allKeys.length})'),
-                        selected: _testFilter == _TestFilter.all,
-                        onSelected: (_) =>
-                            setState(() => _testFilter = _TestFilter.all),
-                      ),
-                      ChoiceChip(
-                        label: Text(
-                          'Pure tone (${allKeys.where((i) => !CalibrationRun.isMasking(i)).length})',
-                        ),
-                        selected: _testFilter == _TestFilter.tone,
-                        onSelected: (_) =>
-                            setState(() => _testFilter = _TestFilter.tone),
-                      ),
-                      ChoiceChip(
-                        label: Text(
-                          'Masking (${allKeys.where(CalibrationRun.isMasking).length})',
-                        ),
-                        selected: _testFilter == _TestFilter.masking,
-                        onSelected: (_) =>
-                            setState(() => _testFilter = _TestFilter.masking),
-                      ),
-                    ],
-                  ),
-                ),
               Padding(
                 padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
                 child: Wrap(
@@ -432,14 +279,14 @@ class _CalibrationReadingsSheetState extends State<CalibrationReadingsSheet> {
                   runSpacing: 6,
                   children: [
                     ChoiceChip(
-                      label: Text('All ears (${testFilteredKeys.length})'),
+                      label: Text('All ears (${allKeys.length})'),
                       selected: _earFilter == _EarFilter.all,
                       onSelected: (_) =>
                           setState(() => _earFilter = _EarFilter.all),
                     ),
                     ChoiceChip(
                       label: Text(
-                        'Left (${testFilteredKeys.where((i) => CalibrationRun.ear(i) == 'Left').length})',
+                        'Left (${allKeys.where((i) => run.layout.ear(i) == 'Left').length})',
                       ),
                       selected: _earFilter == _EarFilter.left,
                       onSelected: (_) =>
@@ -447,7 +294,7 @@ class _CalibrationReadingsSheetState extends State<CalibrationReadingsSheet> {
                     ),
                     ChoiceChip(
                       label: Text(
-                        'Right (${testFilteredKeys.where((i) => CalibrationRun.ear(i) == 'Right').length})',
+                        'Right (${allKeys.where((i) => run.layout.ear(i) == 'Right').length})',
                       ),
                       selected: _earFilter == _EarFilter.right,
                       onSelected: (_) =>
@@ -472,8 +319,10 @@ class _CalibrationReadingsSheetState extends State<CalibrationReadingsSheet> {
                             ),
                             const SizedBox(height: 10),
                             Text(
-                              allKeys.isEmpty
+                              run.readings.isEmpty
                                   ? 'No readings saved yet.'
+                                  : allKeys.isEmpty
+                                  ? 'No readings at current frequencies. Export includes all original readings.'
                                   : 'No readings match the selected filters.',
                               style: theme.textTheme.bodyMedium?.copyWith(
                                 color: scheme.onSurfaceVariant,
@@ -489,16 +338,16 @@ class _CalibrationReadingsSheetState extends State<CalibrationReadingsSheet> {
                       separatorBuilder: (_, _) => const SizedBox(height: 8),
                       itemBuilder: (context, pos) {
                         final i = filteredKeys[pos];
-                        final isLeft = CalibrationRun.ear(i) == 'Left';
-                        final isMasking = CalibrationRun.isMasking(i);
+                        final isLeft = run.layout.ear(i) == 'Left';
                         final isCurrent = i == widget.currentIndex;
-                        final phaseBg = isMasking
-                            ? clinical.fsModeContainer
-                            : clinical.standardModeContainer;
-                        final phaseFg = isMasking
-                            ? clinical.onFsModeContainer
-                            : clinical.onStandardModeContainer;
-                        final reading = widget.run.readings[i]!;
+                        final phaseBg = clinical.standardModeContainer;
+                        final phaseFg = clinical.onStandardModeContainer;
+                        final reading = run.readings[i]!;
+                        final hl = widget.references?.fromSpl(
+                          reading,
+                          run.layout.frequency(i),
+                          run.layout.ear(i),
+                        );
 
                         return InkWell(
                           onTap: () => Navigator.pop(context, i),
@@ -546,7 +395,7 @@ class _CalibrationReadingsSheetState extends State<CalibrationReadingsSheet> {
                                         CrossAxisAlignment.start,
                                     children: [
                                       Text(
-                                        '${CalibrationRun.stimulus(i)} · ${CalibrationRun.ear(i)} · ${CalibrationRun.frequency(i)} Hz · ${CalibrationRun.volume(i).toStringAsFixed(2)}',
+                                        '${run.layout.stimulus(i)} · ${run.layout.ear(i)} · ${run.layout.frequency(i)} Hz · ${CalibrationRun.volume(i).toStringAsFixed(2)}',
                                         style: theme.textTheme.titleSmall
                                             ?.copyWith(
                                               fontWeight: FontWeight.w700,
@@ -563,14 +412,25 @@ class _CalibrationReadingsSheetState extends State<CalibrationReadingsSheet> {
                                     ],
                                   ),
                                 ),
-                                const SizedBox(width: 10),
-                                Text(
-                                  '$reading dB SPL',
-                                  style: theme.textTheme.titleSmall?.copyWith(
-                                    fontWeight: FontWeight.w800,
-                                    color: isMasking
-                                        ? clinical.fsMode
-                                        : scheme.primary,
+                                const SizedBox(width: 8),
+                                Flexible(
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.end,
+                                    children: [
+                                      Text(
+                                        '$reading dB SPL',
+                                        style: theme.textTheme.titleSmall
+                                            ?.copyWith(
+                                              fontWeight: FontWeight.w800,
+                                              color: scheme.primary,
+                                            ),
+                                      ),
+                                      if (hl != null)
+                                        Text(
+                                          '${hl.toStringAsFixed(2)} dB HL (est.)',
+                                          style: theme.textTheme.bodySmall,
+                                        ),
+                                    ],
                                   ),
                                 ),
                               ],

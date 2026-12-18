@@ -162,7 +162,7 @@ class _WelcomePageState extends State<WelcomePage> {
 
                               // Concise Value Proposition
                               Text(
-                                'Test and understand how clearly you listen.',
+                                'Understand your hearing.',
                                 textAlign: TextAlign.center,
                                 style: theme.textTheme.titleLarge?.copyWith(
                                   fontWeight: FontWeight.w700,
@@ -172,7 +172,7 @@ class _WelcomePageState extends State<WelcomePage> {
                               ),
                               const SizedBox(height: 10),
                               Text(
-                                'Evaluate your hearing with guided pure-tone and digit-in-noise tests, and track your results over time.',
+                                'Take a guided listening test and track your results over time.',
                                 textAlign: TextAlign.center,
                                 style: theme.textTheme.bodyLarge?.copyWith(
                                   height: 1.45,
@@ -220,7 +220,7 @@ class _WelcomePageState extends State<WelcomePage> {
                                     children: [
                                       Flexible(
                                         child: Text(
-                                          'Start listening test',
+                                          'Get started',
                                           textAlign: TextAlign.center,
                                           style: theme.textTheme.titleMedium
                                               ?.copyWith(
@@ -267,7 +267,7 @@ class _WelcomePageState extends State<WelcomePage> {
                                   size: 20,
                                 ),
                                 label: Text(
-                                  'View history',
+                                  'All participants’ history',
                                   style: theme.textTheme.titleSmall?.copyWith(
                                     color: scheme.onSurface,
                                     fontWeight: FontWeight.w600,

@@ -26,7 +26,9 @@ class ClinicalPalette extends ThemeExtension<ClinicalPalette> {
 
   // Derived from the logo's Sky Blue (#52AEF7) -> Lavender Violet (#9D6FF3) gradient
   static const light = ClinicalPalette(
-    standardMode: Color(0xFF2B82E0), // Sky-Azure Blue (right side of icon)
+    standardMode: Color(
+      0xFF1667BD,
+    ), // Contrast for white text on active responses.
     standardModeContainer: Color(0xFFE8F3FE),
     onStandardModeContainer: Color(0xFF10498A),
     fsMode: Color(0xFF8856EB), // Pastel Lavender Violet (left side of icon)
@@ -38,8 +40,8 @@ class ClinicalPalette extends ThemeExtension<ClinicalPalette> {
       begin: Alignment.centerLeft,
       end: Alignment.centerRight,
       colors: [
-        Color(0xFF9D6FF3), // Logo Lavender
-        Color(0xFF52AEF7), // Logo Sky Blue
+        Color(0xFF7445CA), // Deeper lavender for white button text.
+        Color(0xFF126EB9),
       ],
     ),
   );
@@ -56,7 +58,7 @@ class ClinicalPalette extends ThemeExtension<ClinicalPalette> {
     brandGradient: LinearGradient(
       begin: Alignment.centerLeft,
       end: Alignment.centerRight,
-      colors: [Color(0xFFB38DF7), Color(0xFF74C0FC)],
+      colors: [Color(0xFF7445CA), Color(0xFF126EB9)],
     ),
   );
 
@@ -141,7 +143,7 @@ class AppTheme {
     );
 
     final scheme = base.copyWith(
-      primary: const Color(0xFF2B82E0),
+      primary: const Color(0xFF1667BD),
       onPrimary: Colors.white,
       primaryContainer: const Color(0xFFE6F2FE),
       onPrimaryContainer: const Color(0xFF0E4482),
@@ -215,6 +217,10 @@ class AppTheme {
       useMaterial3: true,
       colorScheme: scheme,
       scaffoldBackgroundColor: scheme.surface,
+      // Keep the accessible names of icon buttons without long-press popups.
+      tooltipTheme: const TooltipThemeData(
+        triggerMode: TooltipTriggerMode.manual,
+      ),
       extensions: [clinical],
       cardTheme: CardThemeData(
         elevation: 0,

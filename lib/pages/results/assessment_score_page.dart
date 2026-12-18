@@ -1,3 +1,4 @@
+import 'package:mobile_hearing_app/logic/assessment_shared/assessment_score.dart';
 import 'package:flutter/material.dart';
 import 'package:mobile_hearing_app/app/theme/app_theme.dart';
 import 'package:mobile_hearing_app/pages/results/assessment_report_page.dart';
@@ -12,35 +13,15 @@ class ScoreGaugeScreen extends StatelessWidget {
 
   const ScoreGaugeScreen({super.key, required this.data});
 
-  Color _scoreAccent(int score, ClinicalPalette palette, ColorScheme scheme) {
-    if (score >= 80) return palette.standardMode;
-    if (score >= 65) return scheme.tertiary;
-    if (score >= 50) return palette.onSimulationBanner;
-    return scheme.error;
-  }
-
-  int _activeBandIndex(int score) {
-    if (score >= 80) return 0;
-    if (score >= 65) return 1;
-    if (score >= 50) return 2;
-    return 3;
-  }
-
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final palette = theme.extension<ClinicalPalette>() ?? ClinicalPalette.light;
 
-    final int score = (data['score'] as num?)?.toInt() ?? 0;
+    final score = assessmentScore(data);
     final bool isFsTest = data['type'] == 'fs_test';
-    String status = data['status']?.toString() ?? 'Completed';
-    if (status == 'Completed' && !isFsTest) {
-      status = 'Good Hearing';
-    }
-
-    final scoreColor = _scoreAccent(score, palette, scheme);
-    final activeBand = _activeBandIndex(score);
+    final scoreColor = palette.standardMode;
     final accentGradient = isFsTest
         ? LinearGradient(
             begin: Alignment.topCenter,
@@ -96,7 +77,8 @@ class ScoreGaugeScreen extends StatelessWidget {
                 children: [
                   if (data['simulation'] == true) ...[
                     const SimulationBanner(
-                      message: 'Simulation — example data. Not saved to history.',
+                      message:
+                          'Simulation — example data. Not saved to history.',
                     ),
                     const SizedBox(height: 12),
                   ],
@@ -118,6 +100,7 @@ class ScoreGaugeScreen extends StatelessWidget {
                         Align(
                           alignment: Alignment.center,
                           child: StatusTag(
+                            allowWrap: true,
                             label: isFsTest
                                 ? 'FS Test Battery'
                                 : 'Standard Audiometry',
@@ -134,73 +117,69 @@ class ScoreGaugeScreen extends StatelessWidget {
                         ),
                         const SizedBox(height: 18),
                         if (!isFsTest) ...[
-                          Center(
-                            child: SizedBox(
-                              width: 152,
-                              height: 152,
-                              child: Stack(
-                                alignment: Alignment.center,
-                                children: [
-                                  Positioned.fill(
-                                    child: CustomPaint(
-                                      painter: GaugePainter(
-                                        score,
-                                        small: false,
-                                        activeColor: scoreColor,
-                                        trackColor: scheme.outlineVariant,
-                                        gradientColors: score >= 80
-                                            ? [
-                                                palette.fsMode,
-                                                palette.standardMode,
-                                              ]
-                                            : [
-                                                scoreColor.withValues(
-                                                  alpha: 0.65,
-                                                ),
-                                                scoreColor,
-                                              ],
-                                        thumbSurfaceColor:
-                                            scheme.surfaceContainerLowest,
+                          if (score != null)
+                            Center(
+                              child: SizedBox(
+                                width: 152,
+                                height: 152,
+                                child: Stack(
+                                  alignment: Alignment.center,
+                                  children: [
+                                    Positioned.fill(
+                                      child: CustomPaint(
+                                        painter: GaugePainter(
+                                          score,
+                                          small: false,
+                                          activeColor: scoreColor,
+                                          trackColor: scheme.outlineVariant,
+                                          gradientColors: [
+                                            palette.fsMode,
+                                            palette.standardMode,
+                                          ],
+                                          thumbSurfaceColor:
+                                              scheme.surfaceContainerLowest,
+                                        ),
                                       ),
                                     ),
-                                  ),
-                                  Column(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      Text(
-                                        '$score',
-                                        style: theme.textTheme.displaySmall
-                                            ?.copyWith(
-                                              fontWeight: FontWeight.w800,
-                                              color: scheme.onSurface,
-                                              height: 1.05,
-                                              letterSpacing: -1.0,
-                                              fontFeatures: const [
-                                                FontFeature.tabularFigures(),
-                                              ],
-                                            ),
-                                      ),
-                                      const SizedBox(height: 2),
-                                      Text(
-                                        'out of 100',
-                                        style: theme.textTheme.labelSmall
-                                            ?.copyWith(
-                                              color: scheme.onSurfaceVariant,
-                                              fontWeight: FontWeight.w600,
-                                            ),
-                                      ),
-                                    ],
-                                  ),
-                                ],
+                                    Column(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        Text(
+                                          '$score',
+                                          style: theme.textTheme.displaySmall
+                                              ?.copyWith(
+                                                fontWeight: FontWeight.w800,
+                                                color: scheme.onSurface,
+                                                height: 1.05,
+                                                letterSpacing: -1.0,
+                                                fontFeatures: const [
+                                                  FontFeature.tabularFigures(),
+                                                ],
+                                              ),
+                                        ),
+                                        const SizedBox(height: 2),
+                                        Text(
+                                          'out of 100',
+                                          style: theme.textTheme.labelSmall
+                                              ?.copyWith(
+                                                color: scheme.onSurfaceVariant,
+                                                fontWeight: FontWeight.w600,
+                                              ),
+                                        ),
+                                      ],
+                                    ),
+                                  ],
+                                ),
                               ),
                             ),
-                          ),
                           const SizedBox(height: 12),
                           Text(
-                            status,
+                            score == null
+                                ? 'Score unavailable'
+                                : 'Relative score',
                             textAlign: TextAlign.center,
                             style: theme.textTheme.titleMedium?.copyWith(
-                              color: scoreColor,
+                              color: palette.onStandardModeContainer,
                               fontWeight: FontWeight.w800,
                             ),
                           ),
@@ -214,12 +193,14 @@ class ScoreGaugeScreen extends StatelessWidget {
                                 if (ptaLeft != null)
                                   MetaTag(
                                     icon: Icons.hearing_rounded,
-                                    label: 'Left avg: $ptaLeft rel.',
+                                    label: 'Left average: $ptaLeft',
+                                    allowWrap: true,
                                   ),
                                 if (ptaRight != null)
                                   MetaTag(
                                     icon: Icons.hearing_rounded,
-                                    label: 'Right avg: $ptaRight rel.',
+                                    label: 'Right average: $ptaRight',
+                                    allowWrap: true,
                                   ),
                               ],
                             ),
@@ -254,7 +235,7 @@ class ScoreGaugeScreen extends StatelessWidget {
                           ),
                           const SizedBox(height: 8),
                           Text(
-                            'The two-phase assessment is complete. View the assessment report to compare recorded levels.',
+                            'The two-phase assessment is complete.',
                             textAlign: TextAlign.center,
                             style: theme.textTheme.bodyMedium?.copyWith(
                               color: scheme.onSurfaceVariant,
@@ -266,7 +247,9 @@ class ScoreGaugeScreen extends StatelessWidget {
                           padding: const EdgeInsets.symmetric(vertical: 16),
                           child: Divider(
                             height: 1,
-                            color: scheme.outlineVariant.withValues(alpha: 0.55),
+                            color: scheme.outlineVariant.withValues(
+                              alpha: 0.55,
+                            ),
                           ),
                         ),
                         GradientActionButton(
@@ -285,7 +268,7 @@ class ScoreGaugeScreen extends StatelessWidget {
                     ),
                   ),
 
-                  if (!isFsTest) ...[
+                  if (!isFsTest && score != null) ...[
                     const SizedBox(height: 22),
                     SectionHeader(
                       title: 'SCORE GUIDE',
@@ -305,29 +288,12 @@ class ScoreGaugeScreen extends StatelessWidget {
                             ),
                           ),
                           const SizedBox(height: 10),
-                          _ScoreLegendRow(
-                            color: palette.standardMode,
-                            label: t('good_hearing'),
-                            range: '80 - 100',
-                            highlighted: activeBand == 0,
-                          ),
-                          _ScoreLegendRow(
-                            color: scheme.tertiary,
-                            label: t('mild'),
-                            range: '65 - 79',
-                            highlighted: activeBand == 1,
-                          ),
-                          _ScoreLegendRow(
-                            color: palette.onSimulationBanner,
-                            label: t('moderate'),
-                            range: '50 - 64',
-                            highlighted: activeBand == 2,
-                          ),
-                          _ScoreLegendRow(
-                            color: scheme.error,
-                            label: t('severe'),
-                            range: '< 50',
-                            highlighted: activeBand == 3,
+                          Text(
+                            'Each ear’s average uses the app’s 0–100 scale for the tones tested. The app subtracts the higher average from 100. A higher score means a lower average tone level.\n\nThis score is in relative units. It cannot be read as dB SPL, dB HL or a percentage of hearing.',
+                            style: theme.textTheme.bodyMedium?.copyWith(
+                              color: scheme.onSurfaceVariant,
+                              height: 1.45,
+                            ),
                           ),
                         ],
                       ),
@@ -338,74 +304,6 @@ class ScoreGaugeScreen extends StatelessWidget {
             ),
           ),
         ),
-      ),
-    );
-  }
-}
-
-class _ScoreLegendRow extends StatelessWidget {
-  const _ScoreLegendRow({
-    required this.color,
-    required this.label,
-    required this.range,
-    required this.highlighted,
-  });
-
-  final Color color;
-  final String label;
-  final String range;
-  final bool highlighted;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-      margin: const EdgeInsets.symmetric(vertical: 2),
-      decoration: BoxDecoration(
-        color: highlighted ? color.withValues(alpha: 0.1) : Colors.transparent,
-        borderRadius: BorderRadius.circular(12),
-        border: highlighted
-            ? Border.all(color: color.withValues(alpha: 0.35))
-            : null,
-      ),
-      child: Row(
-        children: [
-          Container(
-            width: 10,
-            height: 10,
-            decoration: BoxDecoration(color: color, shape: BoxShape.circle),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Text(
-              label,
-              style: theme.textTheme.bodyMedium?.copyWith(
-                color: scheme.onSurface,
-                fontWeight: highlighted ? FontWeight.w800 : FontWeight.w600,
-              ),
-            ),
-          ),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-            decoration: BoxDecoration(
-              color: highlighted
-                  ? color.withValues(alpha: 0.16)
-                  : scheme.surfaceContainerLow,
-              borderRadius: BorderRadius.circular(8),
-            ),
-            child: Text(
-              range,
-              style: theme.textTheme.labelMedium?.copyWith(
-                color: highlighted ? color : scheme.onSurfaceVariant,
-                fontWeight: FontWeight.w700,
-                fontFeatures: const [FontFeature.tabularFigures()],
-              ),
-            ),
-          ),
-        ],
       ),
     );
   }

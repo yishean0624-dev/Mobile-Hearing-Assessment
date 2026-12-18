@@ -112,7 +112,7 @@ class _CalibrationRestoreDialogState extends State<CalibrationRestoreDialog> {
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
-                    'This replaces the current draft. Save it to history first if you need it.',
+                    'Check the recorded headphones and phone volume before measuring.',
                     style: theme.textTheme.bodySmall?.copyWith(
                       color: clinical.onSimulationBanner,
                       fontWeight: FontWeight.w600,

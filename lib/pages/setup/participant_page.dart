@@ -5,9 +5,7 @@ import 'package:mobile_hearing_app/core/developer_settings.dart';
 import 'package:mobile_hearing_app/data/storage/storage_manager.dart';
 import 'package:mobile_hearing_app/core/utils/record_time.dart';
 import 'package:mobile_hearing_app/data/participants/participant_repository.dart';
-import 'package:mobile_hearing_app/logic/assessment_shared/test_mode.dart';
 import 'package:mobile_hearing_app/logic/participants/participant_profile.dart';
-import 'package:mobile_hearing_app/pages/setup/environment_noise_check_page.dart';
 import 'package:mobile_hearing_app/pages/setup/headphone_setup_page.dart';
 import 'package:mobile_hearing_app/widgets/setup/setup_progress.dart';
 import 'package:mobile_hearing_app/widgets/shared/clinical_dropdown.dart';
@@ -118,13 +116,7 @@ class _ParticipantPageState extends State<ParticipantPage> {
           MaterialPageRoute(
             builder: (_) => reuseSetup
                 ? const HeadphoneSetupPage(volumeOnly: true)
-                : NoiseCheckScreen(
-                    mode: TestMode.standard,
-                    participant: participant,
-                    setup: true,
-                    simulation: AssessmentSession.simulation,
-                    assessmentBuilder: (_) => const HeadphoneSetupPage(),
-                  ),
+                : HeadphoneSetupPage.roomCheck(),
           ),
         );
         if (mounted && reuseSetup && !AssessmentSession.ready) {
@@ -196,13 +188,7 @@ class _ParticipantPageState extends State<ParticipantPage> {
                   Navigator.push(
                     context,
                     MaterialPageRoute(
-                      builder: (_) => NoiseCheckScreen(
-                        mode: TestMode.standard,
-                        participant: p,
-                        setup: true,
-                        simulation: true,
-                        assessmentBuilder: (_) => const HeadphoneSetupPage(),
-                      ),
+                      builder: (_) => HeadphoneSetupPage.roomCheck(),
                     ),
                   );
                 },
@@ -296,26 +282,13 @@ class _ParticipantPageState extends State<ParticipantPage> {
                         ),
                         const SizedBox(width: 16),
                         Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                'Update profile',
-                                style: theme.textTheme.titleMedium?.copyWith(
-                                  fontSize: 17.5,
-                                  fontWeight: FontWeight.w800,
-                                  letterSpacing: -0.2,
-                                ),
-                              ),
-                              const SizedBox(height: 4),
-                              Text(
-                                'Edit name, gender, or age for this record.',
-                                style: theme.textTheme.bodySmall?.copyWith(
-                                  color: scheme.onSurfaceVariant,
-                                  height: 1.38,
-                                ),
-                              ),
-                            ],
+                          child: Text(
+                            'Update profile',
+                            style: theme.textTheme.titleMedium?.copyWith(
+                              fontSize: 17.5,
+                              fontWeight: FontWeight.w800,
+                              letterSpacing: -0.2,
+                            ),
                           ),
                         ),
                       ],
@@ -360,16 +333,11 @@ class _ParticipantPageState extends State<ParticipantPage> {
                         ),
                       ),
                       placeholderTitle: 'Create new participant',
-                      placeholderSubtitle: _profiles.isEmpty
-                          ? 'Enter new participant details below'
-                          : 'Tap to search ${_profiles.length} saved profiles',
                       placeholderIcon: Icons.person_add_alt_1_rounded,
                       sheetTitle: 'Select Participant',
-                      searchHint: 'Search by name, age, or gender...',
                       itemsHeader: 'SAVED PARTICIPANTS',
                       pinnedAction: DropdownPinnedAction(
                         title: 'Create new participant',
-                        subtitle: 'Register a new person for this assessment',
                         icon: Icons.person_add_alt_1_rounded,
                         isSelected: _selected == null,
                       ),
@@ -477,26 +445,9 @@ class _ParticipantPageState extends State<ParticipantPage> {
                               color: scheme.onSurfaceVariant,
                             ),
                             const SizedBox(width: 8),
-                            Text(
-                              'Registered: ${recordTime(_selected!.createdAt)}',
-                              style: theme.textTheme.bodySmall?.copyWith(
-                                color: scheme.onSurfaceVariant,
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 8),
-                        Row(
-                          children: [
-                            Icon(
-                              Icons.info_outline_rounded,
-                              size: 15,
-                              color: scheme.onSurfaceVariant,
-                            ),
-                            const SizedBox(width: 8),
                             Expanded(
                               child: Text(
-                                'You can edit these details in Profile after setup.',
+                                'Registered: ${recordTime(_selected!.createdAt)}',
                                 style: theme.textTheme.bodySmall?.copyWith(
                                   color: scheme.onSurfaceVariant,
                                 ),

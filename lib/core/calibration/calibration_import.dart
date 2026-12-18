@@ -31,7 +31,7 @@ class CalibrationImport {
       final book = Excel.decodeBytes(bytes);
       if (book.tables.containsKey('Masking Readings')) {
         throw const UserMessage(
-          'Only tone-only calibration exports can be imported. Choose a file with 180 pure-tone points.',
+          'Choose a tone-only workbook with 140 measurement points.',
         );
       }
       final setup = book.tables['Setup'];
@@ -71,9 +71,8 @@ class CalibrationImport {
         equipment: values,
         mediaVolume: volume,
         createdAt: local.subtract(const Duration(hours: 8)).toIso8601String(),
-        includesMasking: book.tables.containsKey('Masking Readings'),
       );
-      void readings(String name, int offset, String level) {
+      void readings(String name, String level) {
         final sheet = book.tables[name];
         if (sheet == null || sheet.rows.isEmpty) throw const FormatException();
         final headers = sheet.rows.first
@@ -100,30 +99,23 @@ class CalibrationImport {
             throw const FormatException();
           }
           final index =
-              offset +
-              (ear == 'Right' ? 90 : 0) +
-              CalibrationRun.frequencies.indexOf(frequency.toInt()) * 10 +
-              step -
-              1;
+              run.layout.firstIndex(ear!, frequency.toInt()) + step - 1;
           if (!seen.add(index)) throw const FormatException();
           final cell = row[3]?.value;
           if (cell != null && cell.toString().trim().isNotEmpty) {
             run.record(index, double.parse(cell.toString()));
           }
         }
-        if (seen.length != 180) throw const FormatException();
+        if (seen.length != run.layout.toneCount) throw const FormatException();
       }
 
-      readings('Readings', 0, 'App tone level (0-1)');
-      if (run.includesMasking) {
-        readings('Masking Readings', 180, 'App masking level (0-1)');
-      }
+      readings('Readings', 'App tone level (0-1)');
       return run;
     } on UserMessage {
       rethrow;
     } catch (_) {
       throw const UserMessage(
-        'This file is not a valid calibration export. Choose an unchanged Excel file exported by this app.',
+        'This file is not a valid calibration export. Choose an unchanged tone-only workbook with 140 measurement points.',
       );
     }
   }

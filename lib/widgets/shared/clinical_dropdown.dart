@@ -6,13 +6,11 @@ import 'package:mobile_hearing_app/app/theme/app_theme.dart';
 class DropdownPinnedAction {
   const DropdownPinnedAction({
     required this.title,
-    this.subtitle,
     this.icon = Icons.add_rounded,
     this.isSelected = false,
   });
 
   final String title;
-  final String? subtitle;
   final IconData icon;
   final bool isSelected;
 }
@@ -33,10 +31,8 @@ class ClinicalDropdown<T> extends StatelessWidget {
     this.searchTokensBuilder,
     this.itemEquals,
     this.placeholderTitle = 'Select an option',
-    this.placeholderSubtitle,
     this.placeholderIcon = Icons.list_rounded,
     this.sheetTitle = 'Select Option',
-    this.searchHint = 'Search...',
     this.itemsHeader,
     this.emptyMessage,
     this.pinnedAction,
@@ -68,10 +64,8 @@ class ClinicalDropdown<T> extends StatelessWidget {
   final bool Function(T a, T b)? itemEquals;
 
   final String placeholderTitle;
-  final String? placeholderSubtitle;
   final IconData placeholderIcon;
   final String sheetTitle;
-  final String searchHint;
   final String? itemsHeader;
   final String? emptyMessage;
 
@@ -105,7 +99,6 @@ class ClinicalDropdown<T> extends StatelessWidget {
         searchTokensBuilder: searchTokensBuilder,
         itemEquals: _matches,
         sheetTitle: sheetTitle,
-        searchHint: searchHint,
         itemsHeader: itemsHeader,
         emptyMessage: emptyMessage,
         pinnedAction: pinnedAction,
@@ -139,7 +132,7 @@ class ClinicalDropdown<T> extends StatelessWidget {
         : placeholderTitle;
     final displaySubtitle = hasValue
         ? subtitleBuilder?.call(selected as T)
-        : placeholderSubtitle;
+        : null;
 
     final borderColor = hasError
         ? scheme.error
@@ -287,10 +280,8 @@ class ClinicalDropdownFormField<T> extends FormField<T> {
     String Function(T item)? searchTokensBuilder,
     bool Function(T a, T b)? itemEquals,
     String placeholderTitle = 'Select an option',
-    String? placeholderSubtitle,
     IconData placeholderIcon = Icons.list_rounded,
     String sheetTitle = 'Select Option',
-    String searchHint = 'Search...',
     String? itemsHeader,
     String? emptyMessage,
     super.enabled = true,
@@ -315,10 +306,8 @@ class ClinicalDropdownFormField<T> extends FormField<T> {
                  enableSearch: enableSearch,
                  labelText: labelText,
                  placeholderTitle: placeholderTitle,
-                 placeholderSubtitle: placeholderSubtitle,
                  placeholderIcon: placeholderIcon,
                  sheetTitle: sheetTitle,
-                 searchHint: searchHint,
                  itemsHeader: itemsHeader,
                  emptyMessage: emptyMessage,
                  enabled: enabled,
@@ -353,7 +342,6 @@ class _ClinicalDropdownSheet<T> extends StatefulWidget {
     required this.titleBuilder,
     required this.itemEquals,
     required this.sheetTitle,
-    required this.searchHint,
     required this.enableSearch,
     required this.onSelectItem,
     required this.onSelectPinned,
@@ -374,7 +362,6 @@ class _ClinicalDropdownSheet<T> extends StatefulWidget {
   final String Function(T item)? searchTokensBuilder;
   final bool Function(T a, T b) itemEquals;
   final String sheetTitle;
-  final String searchHint;
   final String? itemsHeader;
   final String? emptyMessage;
   final DropdownPinnedAction? pinnedAction;
@@ -592,7 +579,7 @@ class _ClinicalDropdownSheetState<T> extends State<_ClinicalDropdownSheet<T>> {
                   autofocus: widget.items.length > 5,
                   onChanged: (v) => setState(() => _query = v),
                   decoration: InputDecoration(
-                    hintText: widget.searchHint,
+                    labelText: 'Search',
                     prefixIcon: const Icon(Icons.search_rounded),
                     suffixIcon: _query.isNotEmpty
                         ? IconButton(
@@ -664,23 +651,11 @@ class _PinnedActionTile extends StatelessWidget {
             ),
             const SizedBox(width: 12),
             Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    action.title,
-                    style: theme.textTheme.titleSmall?.copyWith(
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                  if (action.subtitle != null)
-                    Text(
-                      action.subtitle!,
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: scheme.onSurfaceVariant,
-                      ),
-                    ),
-                ],
+              child: Text(
+                action.title,
+                style: theme.textTheme.titleSmall?.copyWith(
+                  fontWeight: FontWeight.w700,
+                ),
               ),
             ),
             if (action.isSelected)

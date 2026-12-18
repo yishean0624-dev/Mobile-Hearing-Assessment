@@ -1,3 +1,4 @@
+import 'package:mobile_hearing_app/logic/assessment_shared/frequencies.dart';
 import 'package:flutter/material.dart';
 import 'package:mobile_hearing_app/app/theme/app_theme.dart';
 import 'package:mobile_hearing_app/core/utils/app_translations.dart';
@@ -23,10 +24,10 @@ class _ClinicalAudiogramScreenState extends State<ClinicalAudiogramScreen> {
         _chartKey.currentContext?.findRenderObject() as RenderBox?;
     final chartWidth = renderBox?.size.width ?? 0;
     if (chartWidth <= 0) return;
-    const freqs = AudiogramPainter.frequencies;
+    const freqs = assessmentFrequencies;
     final ratio = (dx / chartWidth).clamp(0.0, 1.0);
     final idx = (ratio * (freqs.length - 1)).round().clamp(0, freqs.length - 1);
-    final freq = int.parse(freqs[idx]);
+    final freq = freqs[idx];
     if (_selectedFreq != freq) {
       setState(() => _selectedFreq = freq);
     }
@@ -44,24 +45,18 @@ class _ClinicalAudiogramScreenState extends State<ClinicalAudiogramScreen> {
     final Map<String, dynamic> nbLeftData = widget.data['nb_left'] ?? {};
     final Map<String, dynamic> nbRightData = widget.data['nb_right'] ?? {};
 
-    final List<int> testedFreqs = [];
-    for (final k in leftEarData.keys) {
-      final parsed = int.tryParse(k);
-      if (parsed != null && !testedFreqs.contains(parsed)) {
-        testedFreqs.add(parsed);
-      }
-    }
-    for (final k in rightEarData.keys) {
-      final parsed = int.tryParse(k);
-      if (parsed != null && !testedFreqs.contains(parsed)) {
-        testedFreqs.add(parsed);
-      }
-    }
-    testedFreqs.sort();
+    const reportFrequencies = assessmentFrequencies;
+    int measured(Map<String, dynamic> values) =>
+        reportFrequencies.where((hz) => values['$hz'] is num).length;
+    final masking = widget.data['standardMaskingEnabled'];
 
     final bool isFsTest = widget.data['type'] == 'fs_test';
-    final leftColor = isDark ? const Color(0xFF74C0FC) : const Color(0xFF2B6CB0);
-    final rightColor = isDark ? const Color(0xFFFF7A7A) : const Color(0xFFD64545);
+    final leftColor = isDark
+        ? const Color(0xFF74C0FC)
+        : const Color(0xFF2B6CB0);
+    final rightColor = isDark
+        ? const Color(0xFFFF7A7A)
+        : const Color(0xFFD64545);
     final modeColor = isFsTest ? palette.fsMode : palette.standardMode;
     final modeGradient = isFsTest
         ? LinearGradient(
@@ -110,15 +105,13 @@ class _ClinicalAudiogramScreenState extends State<ClinicalAudiogramScreen> {
                 children: [
                   if (widget.data['simulation'] == true) ...[
                     const SimulationBanner(
-                      message: 'Simulation — example data. Not saved to history.',
+                      message:
+                          'Simulation — example data. Not saved to history.',
                     ),
                     const SizedBox(height: 16),
                   ],
 
-                  SectionHeader(
-                    title: 'AUDIOGRAM',
-                    accentColor: modeColor,
-                  ),
+                  SectionHeader(title: 'AUDIOGRAM', accentColor: modeColor),
                   const SizedBox(height: 12),
 
                   AccentCard(
@@ -200,23 +193,21 @@ class _ClinicalAudiogramScreenState extends State<ClinicalAudiogramScreen> {
                             color: scheme.onSurfaceVariant,
                           ),
                         ),
-                        const SizedBox(height: 12),
-
-                        // Interactive frequency inspection bar
-                        _FrequencyDetailPanel(
-                          selectedFreq: _selectedFreq,
-                          isFsTest: isFsTest,
-                          leftData: leftEarData,
-                          rightData: rightEarData,
-                          nbLeftData: nbLeftData,
-                          nbRightData: nbRightData,
-                          leftColor: leftColor,
-                          rightColor: rightColor,
-                          accentColor: modeColor,
-                          onClear: _selectedFreq == null
-                              ? null
-                              : () => setState(() => _selectedFreq = null),
-                        ),
+                        if (_selectedFreq case final frequency?) ...[
+                          const SizedBox(height: 12),
+                          _FrequencyDetailPanel(
+                            selectedFreq: frequency,
+                            isFsTest: isFsTest,
+                            leftData: leftEarData,
+                            rightData: rightEarData,
+                            nbLeftData: nbLeftData,
+                            nbRightData: nbRightData,
+                            leftColor: leftColor,
+                            rightColor: rightColor,
+                            accentColor: modeColor,
+                            onClear: () => setState(() => _selectedFreq = null),
+                          ),
+                        ],
                       ],
                     ),
                   ),
@@ -237,7 +228,7 @@ class _ClinicalAudiogramScreenState extends State<ClinicalAudiogramScreen> {
                       nbRightData,
                       leftEarData,
                       rightEarData,
-                      testedFreqs,
+                      reportFrequencies,
                       leftColor,
                       rightColor,
                       modeColor,
@@ -247,12 +238,53 @@ class _ClinicalAudiogramScreenState extends State<ClinicalAudiogramScreen> {
                       context,
                       leftEarData,
                       rightEarData,
-                      testedFreqs,
+                      reportFrequencies,
                       leftColor,
                       rightColor,
                       modeColor,
                     ),
 
+                  if (!isFsTest) ...[
+                    const SizedBox(height: 16),
+                    Material(
+                      color: scheme.surfaceContainerLowest,
+                      borderRadius: BorderRadius.circular(20),
+                      child: ExpansionTile(
+                        title: const Text('Assessment details'),
+                        childrenPadding: const EdgeInsets.fromLTRB(
+                          16,
+                          0,
+                          16,
+                          16,
+                        ),
+                        expandedCrossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Text(
+                            'Frequencies tested per ear (out of ${reportFrequencies.length})',
+                          ),
+                          Text(
+                            'Left ${measured(leftEarData)} · Right ${measured(rightEarData)}',
+                          ),
+                          const SizedBox(height: 10),
+                          Text(
+                            masking == true
+                                ? 'Masking enabled'
+                                : masking == false
+                                ? 'Masking disabled'
+                                : 'Masking setting unavailable',
+                          ),
+                          if (masking == true)
+                            const Text(
+                              'This setting allows noise during eligible tones. The record does not say when noise played.',
+                            ),
+                          const SizedBox(height: 10),
+                          const Text(
+                            'Relative levels use a 0–100 app scale. They do not measure dB HL.',
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
                   if (completedLabel != null) ...[
                     const SizedBox(height: 20),
                     Row(
@@ -292,7 +324,7 @@ class _ClinicalAudiogramScreenState extends State<ClinicalAudiogramScreen> {
     Map<String, dynamic> nbR,
     Map<String, dynamic> notchL,
     Map<String, dynamic> notchR,
-    List<int> testedFreqs,
+    List<int> reportFrequencies,
     Color leftColor,
     Color rightColor,
     Color accentColor,
@@ -376,10 +408,10 @@ class _ClinicalAudiogramScreenState extends State<ClinicalAudiogramScreen> {
             ),
           ),
           const SizedBox(height: 6),
-          ...List.generate(testedFreqs.length, (index) {
-            final freq = testedFreqs[index];
+          ...List.generate(reportFrequencies.length, (index) {
+            final freq = reportFrequencies[index];
             final fStr = freq.toString();
-            String leftFsStr = '-';
+            String leftFsStr = 'Not tested';
             if (notchL.containsKey(fStr) && nbL.containsKey(fStr)) {
               final int nDb = ((nbL[fStr] as num) * 100).round();
               final int notchDb = ((notchL[fStr] as num) * 100).round();
@@ -387,7 +419,7 @@ class _ClinicalAudiogramScreenState extends State<ClinicalAudiogramScreen> {
               final int roundedDiff = (diff / 5).round() * 5;
               leftFsStr = '$roundedDiff';
             }
-            String rightFsStr = '-';
+            String rightFsStr = 'Not tested';
             if (notchR.containsKey(fStr) && nbR.containsKey(fStr)) {
               final int nDb = ((nbR[fStr] as num) * 100).round();
               final int notchDb = ((notchR[fStr] as num) * 100).round();
@@ -419,7 +451,7 @@ class _ClinicalAudiogramScreenState extends State<ClinicalAudiogramScreen> {
     BuildContext context,
     Map<String, dynamic> left,
     Map<String, dynamic> right,
-    List<int> testedFreqs,
+    List<int> reportFrequencies,
     Color leftColor,
     Color rightColor,
     Color accentColor,
@@ -503,43 +535,31 @@ class _ClinicalAudiogramScreenState extends State<ClinicalAudiogramScreen> {
             ),
           ),
           const SizedBox(height: 6),
-          if (testedFreqs.isEmpty)
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: 16),
-              child: Text(
-                'No frequency thresholds were recorded.',
-                textAlign: TextAlign.center,
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: scheme.onSurfaceVariant,
-                ),
-              ),
-            )
-          else
-            ...List.generate(testedFreqs.length, (index) {
-              final freq = testedFreqs[index];
-              final fStr = freq.toString();
-              // Legacy relative software scale; no calibrated dB HL conversion.
-              final lStr = left.containsKey(fStr)
-                  ? '${((left[fStr] as num) * 100).toInt()} rel.'
-                  : '-';
-              final rStr = right.containsKey(fStr)
-                  ? '${((right[fStr] as num) * 100).toInt()} rel.'
-                  : '-';
+          ...List.generate(reportFrequencies.length, (index) {
+            final freq = reportFrequencies[index];
+            final fStr = freq.toString();
+            // Legacy relative software scale; no calibrated dB HL conversion.
+            final lStr = left[fStr] is num
+                ? '${((left[fStr] as num) * 100).toInt()} rel.'
+                : 'Not tested';
+            final rStr = right[fStr] is num
+                ? '${((right[fStr] as num) * 100).toInt()} rel.'
+                : 'Not tested';
 
-              return _FrequencyRow(
-                freqLabel: '$freq',
-                leftValue: lStr,
-                rightValue: rStr,
-                leftColor: leftColor,
-                rightColor: rightColor,
-                accentColor: accentColor,
-                striped: index.isOdd,
-                selected: _selectedFreq == freq,
-                onTap: () => setState(
-                  () => _selectedFreq = _selectedFreq == freq ? null : freq,
-                ),
-              );
-            }),
+            return _FrequencyRow(
+              freqLabel: '$freq',
+              leftValue: lStr,
+              rightValue: rStr,
+              leftColor: leftColor,
+              rightColor: rightColor,
+              accentColor: accentColor,
+              striped: index.isOdd,
+              selected: _selectedFreq == freq,
+              onTap: () => setState(
+                () => _selectedFreq = _selectedFreq == freq ? null : freq,
+              ),
+            );
+          }),
         ],
       ),
     );
@@ -557,10 +577,10 @@ class _FrequencyDetailPanel extends StatelessWidget {
     required this.leftColor,
     required this.rightColor,
     required this.accentColor,
-    this.onClear,
+    required this.onClear,
   });
 
-  final int? selectedFreq;
+  final int selectedFreq;
   final bool isFsTest;
   final Map<String, dynamic> leftData;
   final Map<String, dynamic> rightData;
@@ -569,42 +589,12 @@ class _FrequencyDetailPanel extends StatelessWidget {
   final Color leftColor;
   final Color rightColor;
   final Color accentColor;
-  final VoidCallback? onClear;
+  final VoidCallback onClear;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-
-    if (selectedFreq == null) {
-      return Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-        decoration: BoxDecoration(
-          color: scheme.surfaceContainerLow,
-          borderRadius: BorderRadius.circular(12),
-        ),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(
-              Icons.touch_app_outlined,
-              size: 15,
-              color: scheme.onSurfaceVariant,
-            ),
-            const SizedBox(width: 6),
-            Flexible(
-              child: Text(
-                'Tap or drag on the chart to inspect a frequency',
-                style: theme.textTheme.labelSmall?.copyWith(
-                  color: scheme.onSurfaceVariant,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-            ),
-          ],
-        ),
-      );
-    }
 
     final key = selectedFreq.toString();
     final leftRaw = leftData[key];
@@ -648,19 +638,18 @@ class _FrequencyDetailPanel extends StatelessWidget {
                 icon: Icons.graphic_eq_rounded,
               ),
               const Spacer(),
-              if (onClear != null)
-                InkWell(
-                  borderRadius: BorderRadius.circular(999),
-                  onTap: onClear,
-                  child: Padding(
-                    padding: const EdgeInsets.all(4),
-                    child: Icon(
-                      Icons.close_rounded,
-                      size: 16,
-                      color: scheme.onSurfaceVariant,
-                    ),
+              InkWell(
+                borderRadius: BorderRadius.circular(999),
+                onTap: onClear,
+                child: Padding(
+                  padding: const EdgeInsets.all(4),
+                  child: Icon(
+                    Icons.close_rounded,
+                    size: 16,
+                    color: scheme.onSurfaceVariant,
                   ),
                 ),
+              ),
             ],
           ),
           const SizedBox(height: 10),
@@ -669,7 +658,7 @@ class _FrequencyDetailPanel extends StatelessWidget {
               Expanded(
                 child: _EarStatTile(
                   label: t('left_ear'),
-                  value: leftVal != null ? '$leftVal rel.' : 'Not recorded',
+                  value: leftVal != null ? '$leftVal rel.' : 'Not tested',
                   color: leftColor,
                 ),
               ),
@@ -677,7 +666,7 @@ class _FrequencyDetailPanel extends StatelessWidget {
               Expanded(
                 child: _EarStatTile(
                   label: t('right_ear'),
-                  value: rightVal != null ? '$rightVal rel.' : 'Not recorded',
+                  value: rightVal != null ? '$rightVal rel.' : 'Not tested',
                   color: rightColor,
                 ),
               ),
@@ -849,7 +838,7 @@ class _FrequencyRow extends StatelessWidget {
                   leftValue,
                   textAlign: TextAlign.center,
                   style: theme.textTheme.bodyMedium?.copyWith(
-                    color: leftValue == '-'
+                    color: leftValue == 'Not tested'
                         ? scheme.onSurfaceVariant
                         : leftColor,
                     fontWeight: FontWeight.w700,
@@ -862,7 +851,7 @@ class _FrequencyRow extends StatelessWidget {
                   rightValue,
                   textAlign: TextAlign.center,
                   style: theme.textTheme.bodyMedium?.copyWith(
-                    color: rightValue == '-'
+                    color: rightValue == 'Not tested'
                         ? scheme.onSurfaceVariant
                         : rightColor,
                     fontWeight: FontWeight.w700,

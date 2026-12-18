@@ -33,7 +33,6 @@ class AppTranslations {
       'play_sample': 'Play Sample Tone',
       'stop_sample': 'Stop Sample',
       'start_actual_test': 'I\'m Ready - Start Test',
-      'listen_sample': 'Listen to a sample tone so you know what to expect.',
     },
   };
 }

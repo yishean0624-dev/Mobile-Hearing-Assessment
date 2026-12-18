@@ -31,7 +31,7 @@ class _DeveloperParticipantsPageState extends State<DeveloperParticipantsPage> {
 
   bool get _isSpl => widget.scope == DeveloperParticipantScope.splHl;
   String get _title =>
-      _isSpl ? 'SPL–HL Participants' : 'Assessment Participants';
+      _isSpl ? 'SPL – HL Participants' : 'Assessment Participants';
 
   @override
   void initState() {
@@ -116,10 +116,7 @@ class _DeveloperParticipantsPageState extends State<DeveloperParticipantsPage> {
     if (_busy) return;
     final result = await showDialog<ParticipantProfile>(
       context: context,
-      builder: (_) => _ParticipantFormDialog(
-        existing: existing,
-        isSpl: _isSpl,
-      ),
+      builder: (_) => _ParticipantFormDialog(existing: existing, isSpl: _isSpl),
     );
     if (result == null || !mounted) return;
     setState(() {
@@ -149,8 +146,7 @@ class _DeveloperParticipantsPageState extends State<DeveloperParticipantsPage> {
         !_isSpl && AssessmentSession.participant.value?.id == profile.id;
     if (isActive) {
       setState(
-        () => _error =
-            'Cannot delete the currently active assessment participant. Switch participants first.',
+        () => _error = 'Cannot delete the currently active assessment participant. Switch participants first.',
       );
       return;
     }
@@ -163,7 +159,7 @@ class _DeveloperParticipantsPageState extends State<DeveloperParticipantsPage> {
         title: 'Delete participant profile?',
         subtitle:
             '${profile.name} (${profile.age} yrs · ${profile.gender.label})\n\n'
-            'This removes the profile from the ${_isSpl ? 'SPL–HL' : 'assessment'} participant list. Previously saved test results are kept.',
+            'This removes the profile from the ${_isSpl ? 'SPL – HL' : 'assessment'} participant list. Previously saved test results are kept.',
         actions: [
           ClinicalDialogButton.secondary(
             context: dialogContext,
@@ -270,7 +266,7 @@ class _DeveloperParticipantsPageState extends State<DeveloperParticipantsPage> {
           const SizedBox(height: 16),
           Text(
             _isSpl
-                ? 'No SPL–HL participants yet'
+                ? 'No SPL – HL participants yet'
                 : 'No assessment participants yet',
             textAlign: TextAlign.center,
             style: theme.textTheme.titleMedium?.copyWith(
@@ -278,24 +274,14 @@ class _DeveloperParticipantsPageState extends State<DeveloperParticipantsPage> {
               color: scheme.onSurface,
             ),
           ),
-          const SizedBox(height: 8),
-          Text(
-            _isSpl
-                ? 'Participants registered during SPL–HL test setup or added here are kept separate from regular app participants.'
-                : 'Participants registered during regular app setup or added here are kept separate from SPL–HL research participants.',
-            textAlign: TextAlign.center,
-            style: theme.textTheme.bodyMedium?.copyWith(
-              color: scheme.onSurfaceVariant,
-              height: 1.4,
+          if (!_isSpl) const SizedBox(height: 20),
+          if (!_isSpl)
+            GradientActionButton(
+              enabled: !_busy,
+              label: 'Add participant',
+              icon: Icons.person_add_alt_1_rounded,
+              onPressed: () => _addOrEdit(),
             ),
-          ),
-          const SizedBox(height: 20),
-          GradientActionButton(
-            enabled: !_busy,
-            label: 'Add participant',
-            icon: Icons.person_add_alt_1_rounded,
-            onPressed: () => _addOrEdit(),
-          ),
         ],
       ),
     );
@@ -430,14 +416,17 @@ class _DeveloperParticipantsPageState extends State<DeveloperParticipantsPage> {
           style: const TextStyle(fontWeight: FontWeight.w700),
         ),
         actions: [
-          Padding(
-            padding: const EdgeInsets.only(right: 12),
-            child: IconButton.filledTonal(
-              tooltip: 'Add participant',
-              onPressed: _busy || _profiles == null ? null : () => _addOrEdit(),
-              icon: const Icon(Icons.person_add_alt_1_rounded, size: 20),
+          if (!_isSpl)
+            Padding(
+              padding: const EdgeInsets.only(right: 12),
+              child: IconButton.filledTonal(
+                tooltip: 'Add participant',
+                onPressed: _busy || _profiles == null
+                    ? null
+                    : () => _addOrEdit(),
+                icon: const Icon(Icons.person_add_alt_1_rounded, size: 20),
+              ),
             ),
-          ),
         ],
       ),
       body: SafeArea(
@@ -468,7 +457,7 @@ class _DeveloperParticipantsPageState extends State<DeveloperParticipantsPage> {
                     onChanged: (_) => setState(() {}),
                     decoration: InputDecoration(
                       prefixIcon: const Icon(Icons.search_rounded),
-                      hintText: 'Search by name, age, or gender...',
+                      labelText: 'Search',
                       suffixIcon: query.isEmpty
                           ? null
                           : IconButton(
@@ -487,7 +476,7 @@ class _DeveloperParticipantsPageState extends State<DeveloperParticipantsPage> {
                     children: [
                       SectionHeader(
                         title: _isSpl
-                            ? 'SPL–HL PROFILES'
+                            ? 'SPL – HL PROFILES'
                             : 'ASSESSMENT PROFILES',
                         accentColor: accent,
                       ),
@@ -579,7 +568,7 @@ class _ParticipantFormDialogState extends State<_ParticipantFormDialog> {
       showCloseButton: true,
       title: isEdit ? 'Edit participant' : 'Add participant',
       subtitle: widget.isSpl
-          ? 'SPL–HL research participant profile'
+          ? 'SPL – HL research participant profile'
           : 'Regular assessment participant profile',
       content: Form(
         key: _form,

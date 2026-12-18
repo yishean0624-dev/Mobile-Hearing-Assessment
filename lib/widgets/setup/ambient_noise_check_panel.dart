@@ -1,7 +1,6 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:mobile_hearing_app/app/theme/app_theme.dart';
 import 'package:mobile_hearing_app/core/audio/ambient/ambient_microphone.dart';
 import 'package:mobile_hearing_app/core/audio/ambient/ambient_noise_service.dart';
 import 'package:mobile_hearing_app/widgets/setup/environment_noise_meter.dart';
@@ -18,7 +17,6 @@ class AmbientNoiseCheckPanel extends StatefulWidget {
     this.completionDelay = const Duration(milliseconds: 800),
     this.onComplete,
     this.onLoudChanged,
-    this.showGuidanceTip = true,
   });
 
   final AmbientNoiseService? noiseService;
@@ -26,7 +24,6 @@ class AmbientNoiseCheckPanel extends StatefulWidget {
   final Duration completionDelay;
   final Future<void> Function()? onComplete;
   final ValueChanged<bool>? onLoudChanged;
-  final bool showGuidanceTip;
 
   @override
   State<AmbientNoiseCheckPanel> createState() => AmbientNoiseCheckPanelState();
@@ -108,8 +105,7 @@ class AmbientNoiseCheckPanelState extends State<AmbientNoiseCheckPanel>
           _progress = 0;
           _db = null;
           _canRetry = true;
-          _message =
-              'Unable to release the microphone. Exit the assessment and check the device.';
+          _message = 'Unable to release the microphone. Exit the assessment and check the device.';
         });
       }),
     );
@@ -201,8 +197,7 @@ class AmbientNoiseCheckPanelState extends State<AmbientNoiseCheckPanel>
           _ticksWithoutReading = 0;
           _db = null;
           _progress = 0;
-          _message =
-              'Microphone connected. Ambient audio is suppressed or muted. Readings resume automatically when sound returns. Use the phone microphone to check room noise.';
+          _message = 'Microphone connected. Ambient audio is suppressed or muted. Readings resume automatically when sound returns. Use the phone microphone to check room noise.';
         });
       },
     );
@@ -242,7 +237,7 @@ class AmbientNoiseCheckPanelState extends State<AmbientNoiseCheckPanel>
       setState(() {
         if (_db! <= AmbientNoiseService.maxAcceptableNoiseDb) {
           _progress = (_progress + 0.02).clamp(0.0, 1.0);
-          _message = 'Quiet. Hold still...';
+          _message = 'Room is quiet. Stay still.';
         } else {
           _progress = 0;
           _message = 'Too loud. Move to a quieter place.';
@@ -319,9 +314,6 @@ class AmbientNoiseCheckPanelState extends State<AmbientNoiseCheckPanel>
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    final clinical =
-        theme.extension<ClinicalPalette>() ?? ClinicalPalette.light;
-
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -331,44 +323,9 @@ class AmbientNoiseCheckPanelState extends State<AmbientNoiseCheckPanel>
           progress: _progress,
           message: _message,
           complete: _complete,
+          failed: _canRetry,
+          waiting: _running,
         ),
-        if (widget.showGuidanceTip && !_canRetry && !_complete) ...[
-          const SizedBox(height: 16),
-          AccentCard(
-            accentGradient: clinical.brandGradient,
-            padding: const EdgeInsets.all(16),
-            child: Row(
-              children: [
-                Container(
-                  width: 40,
-                  height: 40,
-                  decoration: BoxDecoration(
-                    color: clinical.standardModeContainer,
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(
-                      color: clinical.standardMode.withValues(alpha: 0.16),
-                    ),
-                  ),
-                  child: Icon(
-                    Icons.tips_and_updates_outlined,
-                    size: 20,
-                    color: clinical.standardMode,
-                  ),
-                ),
-                const SizedBox(width: 14),
-                Expanded(
-                  child: Text(
-                    'Keep the device still and avoid speaking while ambient room noise is verified.',
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: scheme.onSurfaceVariant,
-                      height: 1.38,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
         if (_canRetry) ...[
           const SizedBox(height: 18),
           GradientActionButton(

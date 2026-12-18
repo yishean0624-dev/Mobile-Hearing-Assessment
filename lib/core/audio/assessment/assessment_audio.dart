@@ -69,6 +69,12 @@ class AudioPlayersAssessmentAudio implements AssessmentAudio {
   Future<void> dispose() => Future.wait([_tone.dispose(), _mask.dispose()]);
 }
 
+/// A native preparation may be waiting for a route, while the queued stop
+/// is itself waiting for that preparation to return.
+abstract interface class CancellablePreparation {
+  void cancelPreparation();
+}
+
 /// Serializes platform work so stop/dispose cannot be overtaken by an old play.
 class AssessmentAudioSession {
   AssessmentAudioSession(this.audio);
@@ -112,6 +118,7 @@ class AssessmentAudioSession {
 
   Future<void> stop() {
     ++_generation;
+    if (audio case CancellablePreparation pending) pending.cancelPreparation();
     return _enqueue(() async {
       if (!_closed) await audio.stop();
     });
@@ -121,6 +128,7 @@ class AssessmentAudioSession {
     if (_closed) return _pending;
     _closed = true;
     ++_generation;
+    if (audio case CancellablePreparation pending) pending.cancelPreparation();
     return _enqueue(() async {
       try {
         await audio.stop();

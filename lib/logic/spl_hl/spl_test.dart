@@ -10,17 +10,7 @@ class SplPoint {
   final String ear;
   final int frequency;
   String get key => '$ear:$frequency';
-  static const frequencyOrder = [
-    1000,
-    2000,
-    4000,
-    8000,
-    500,
-    250,
-    1500,
-    3000,
-    6000,
-  ];
+  static const frequencyOrder = [1000, 2000, 4000, 8000, 500, 3000, 6000];
   static List<SplPoint> get all => [
     for (final ear in ['Left', 'Right'])
       for (final frequency in frequencyOrder) SplPoint(ear, frequency),
@@ -51,7 +41,9 @@ class SplReading {
   factory SplReading.fromJson(Map<String, dynamic> json) {
     final point = SplPoint(json['ear'] as String, json['frequency'] as int);
     final value = (json['spl'] as num).toDouble();
-    if (!SplPoint.all.any((p) => p.key == point.key) || !value.isFinite) {
+    if (!['Left', 'Right'].contains(point.ear) ||
+        !CalibrationRun.frequencies.contains(point.frequency) ||
+        !value.isFinite) {
       throw const FormatException('Invalid threshold');
     }
     return SplReading(
@@ -85,9 +77,14 @@ class SplTest {
       throw ArgumentError('Valid participant and test timestamp required');
     }
     SplLevelMap.validate(this.calibration);
-    if (this.readings.length > 18 ||
+    if (this.readings.length > resultCount ||
         this.readings.entries.any(
-          (entry) => entry.key != entry.value.point.key,
+          (entry) =>
+              entry.key != entry.value.point.key ||
+              !this.calibration.layout.frequencies.contains(
+                entry.value.point.frequency,
+              ) ||
+              !['Left', 'Right'].contains(entry.value.point.ear),
         )) {
       throw const FormatException('Invalid results');
     }
@@ -102,7 +99,8 @@ class SplTest {
   final Map<String, SplReading> readings;
   String? completedAt;
   String get participantName => participant?.name ?? participantId;
-  bool get complete => SplPoint.all.every((p) => readings.containsKey(p.key));
+  int get resultCount => calibration.layout.frequencies.length * 2;
+  bool get complete => readings.length == resultCount;
   SplPoint? get next =>
       SplPoint.all.where((p) => !readings.containsKey(p.key)).firstOrNull;
   String get configurationId {
@@ -120,7 +118,8 @@ class SplTest {
                 for (final key in equipment) key: calibration.equipment[key],
               },
               'readings': [
-                for (var i = 0; i < 180; i++) calibration.readings[i],
+                for (var i = 0; i < calibration.layout.toneCount; i++)
+                  calibration.readings[i],
               ],
             }),
           ),

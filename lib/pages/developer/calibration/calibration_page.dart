@@ -1,6 +1,11 @@
 import 'dart:async';
 
-import 'package:mobile_hearing_app/data/calibration/calibration_history_storage.dart';
+import 'package:mobile_hearing_app/core/calibration/calibration_import.dart';
+import 'package:mobile_hearing_app/data/spl_hl/hearing_level_storage.dart';
+import 'package:mobile_hearing_app/logic/spl_hl/hearing_level.dart';
+import 'package:mobile_hearing_app/widgets/developer/calibration/calibration_history_widgets.dart'
+    show CalibrationImportDialog;
+import 'package:mobile_hearing_app/widgets/developer/calibration/calibration_restore_dialog.dart';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart';
@@ -48,10 +53,15 @@ class _CalibrationPageState extends State<CalibrationPage>
   int _setupStep = 0;
   double? _setupVolume;
   int? _volumeSteps;
-  bool _toneChecked = false;
-  bool? _previewMasking;
+  bool get _toneChecked => _played && _session.error == null;
+  bool get _canStartCalibration =>
+      _foreground && !_busy && _toneChecked && _setupVolume != null;
   int _checkFrequency = 1000;
   CalibrationRun? _run;
+  CalibrationRun? _saved;
+  HearingLevel? _references;
+  bool _requiresRestore = false;
+  bool _loadFailed = false;
   int _index = 0;
   bool _busy = true;
   bool _allowPop = false;
@@ -141,7 +151,7 @@ class _CalibrationPageState extends State<CalibrationPage>
       setState(() {
         _updateHeadphones(devices);
         if (previous != _selectedHeadphones) {
-          _toneChecked = false;
+          _played = false;
           _setupVolume = null;
         }
         if (_selectedHeadphones != null) {
@@ -171,31 +181,28 @@ class _CalibrationPageState extends State<CalibrationPage>
 
   void _onSessionChanged() {
     if (mounted) {
-      setState(() {
-        _audioError = _session.error;
-        if (_previewMasking != null &&
-            !_session.playing &&
-            _session.played &&
-            _session.error == null) {
-          _toneChecked = true;
-          _previewMasking = null;
-        }
-      });
+      setState(() => _audioError = _session.error);
     }
   }
 
   Future<void> _load() async {
     try {
-      final run = await CalibrationStorage.load();
-      final suggestedName =
-          run?.name ?? await CalibrationHistoryStorage.nextName();
+      final state = await CalibrationStorage.state();
+      final run = state.draft ?? state.saved;
+      final suggestedName = run?.name ?? 'Calibration 1';
       final metadata = await CalibrationMetadata.detect();
       final headphones = await _connectedHeadphones();
-      if (run?.includesMasking == true) {
-        _session.audioPackError = 'Masking calibration has been removed. Export this saved run and start a new tone-only run.';
+      try {
+        _references = await HearingLevelStorage.load();
+      } catch (_) {
+        _references = null;
       }
       if (mounted) {
         setState(() {
+          _saved = state.saved;
+          _requiresRestore = run != null && state.draft == null;
+          _loadFailed = false;
+          _error = null;
           for (final entry in (run?.equipment ?? metadata).entries) {
             _fields[entry.key]?.text = entry.value;
           }
@@ -210,14 +217,18 @@ class _CalibrationPageState extends State<CalibrationPage>
       }
       final expected =
           run?.equipment['Headphones and connection'] ?? _selectedHeadphones;
-      if (expected != null && headphones.contains(expected)) {
+      if (!_requiresRestore &&
+          expected != null &&
+          headphones.contains(expected)) {
         await _initializeVolume(run?.mediaVolume ?? .5);
       }
     } catch (_) {
       if (mounted) {
-        setState(
-          () => _error = 'Unable to restore the saved draft or media volume. Reconnect the recorded headphones and retry.',
-        );
+        setState(() {
+          _loadFailed = true;
+          _error =
+              'Could not open the calibration. Check the headphones and retry.';
+        });
       }
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -225,7 +236,6 @@ class _CalibrationPageState extends State<CalibrationPage>
   }
 
   Future<void> _stop() async {
-    _previewMasking = null;
     if (_startingPlay && mounted) {
       setState(() => _startingPlay = false);
     } else {
@@ -254,8 +264,6 @@ class _CalibrationPageState extends State<CalibrationPage>
       if (mounted) setState(() => _busy = false);
     }
   }
-
-  Future<void> _validSetup() => _session.validateSetup();
 
   Future<void> _initializeVolume(double target) async {
     await DeviceAudio.setVolume(target);
@@ -288,6 +296,7 @@ class _CalibrationPageState extends State<CalibrationPage>
       if (!mounted) return;
       setState(() {
         _setupStep = 0;
+        _played = false;
         _audioError = null;
       });
       _scrollToTop();
@@ -349,46 +358,38 @@ class _CalibrationPageState extends State<CalibrationPage>
   }
 
   Future<void> _preview() async {
+    if (_busy || _playing || !_foreground) return;
     if (_selectedHeadphones == null) {
       setState(
-        () =>
-            _headphoneError = 'Connect and select the measurement headphones.',
+        () => _audioError =
+            'Reconnect the headphones or go back to select a device.',
       );
-      _reveal(_headphoneFieldKey);
       return;
     }
     setState(() {
       _busy = true;
       _startingPlay = true;
-      _previewMasking = null;
-      _toneChecked = false;
+      _played = false;
+      _error = null;
       _audioError = null;
     });
     try {
       final devices = await _connectedHeadphones();
-      if (!mounted) return;
+      if (!mounted || !_foreground || !_startingPlay) return;
       if (!devices.contains(_selectedHeadphones)) {
         setState(() {
-          _previewMasking = null;
-          _headphoneError = 'Reconnect the selected headphones and retry.';
+          _audioError = 'Reconnect the selected headphones and retry.';
         });
-        _reveal(_headphoneFieldKey);
         return;
       }
-      await _session.stop();
-      if (!mounted) return;
       if (_setupVolume == null) await _initializeVolume(.5);
+      if (!mounted || !_foreground || !_startingPlay) return;
       _session.mediaVolume = _setupVolume;
       _session.headphones = _selectedHeadphones;
-      _previewMasking = false;
       await _session.playOutputCheck(_checkFrequency);
-      if (mounted && _session.error != null) {
-        setState(() => _previewMasking = null);
-      }
     } catch (_) {
       if (mounted) {
         setState(() {
-          _previewMasking = null;
           _audioError = 'Unable to prepare the output check. Check the headphones and retry.';
         });
       }
@@ -403,38 +404,59 @@ class _CalibrationPageState extends State<CalibrationPage>
   }
 
   Future<void> _start() async {
-    if (!_toneChecked || _playing || _startingPlay || _setupVolume == null) {
-      setState(
-        () => _audioError = 'Let the tone output check finish before starting.',
-      );
-      return;
-    }
-    await _stop();
-    if (_selectedHeadphones == null) {
-      setState(
-        () =>
-            _headphoneError = 'Connect and select the measurement headphones.',
-      );
-      _reveal(_headphoneFieldKey);
-      return;
-    }
-    setState(() => _busy = true);
+    if (!_canStartCalibration || _loadFailed) return;
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
     try {
-      final headphones = await _connectedHeadphones();
-      if (!mounted) return;
-      if (!headphones.contains(_selectedHeadphones)) {
-        setState(() {
-          _updateHeadphones(headphones);
-          _headphoneError = 'Selected headphones disconnected. Reconnect them or select a connected device.';
-        });
-        _reveal(_headphoneFieldKey);
+      await _stop();
+      if (!mounted || !_foreground || !_toneChecked) return;
+      if (_saved != null) {
+        final proceed = await showDialog<bool>(
+          context: context,
+          builder: (ctx) => ClinicalDialog(
+            title: 'Start a replacement calibration?',
+            subtitle: 'Saving or completing this run will replace the saved calibration. Discarding the draft keeps the saved one.',
+            icon: Icons.restart_alt_rounded,
+            actions: [
+              ClinicalDialogButton.secondary(
+                context: ctx,
+                label: 'Cancel',
+                onPressed: () => Navigator.pop(ctx, false),
+              ),
+              ClinicalDialogButton.primary(
+                context: ctx,
+                label: 'Start',
+                onPressed: () => Navigator.pop(ctx, true),
+              ),
+            ],
+          ),
+        );
+        if (!mounted || proceed != true || !_foreground || !_toneChecked) {
+          return;
+        }
+      }
+      final double volume;
+      try {
+        volume = await _session.validateSetup();
+        if (volume <= 0) {
+          throw const UserMessage('Turn up the phone media volume.');
+        }
+      } catch (e) {
+        if (mounted) {
+          setState(() {
+            _played = false;
+            _audioError = errorMessage(
+              e,
+              fallback:
+                  'Check the headphones and volume, then play the tone again.',
+            );
+          });
+        }
         return;
       }
-      await _validSetup();
-      final volume = await DeviceAudio.volume();
-      if (volume <= 0) {
-        throw const UserMessage('Turn up the phone media volume.');
-      }
+      if (!mounted || !_foreground || !_toneChecked) return;
       final run = CalibrationRun(
         name: _runName.text,
         equipment: _fields.map((k, v) => MapEntry(k, v.text.trim())),
@@ -444,6 +466,7 @@ class _CalibrationPageState extends State<CalibrationPage>
       if (!mounted) return;
       setState(() {
         _run = run;
+        _requiresRestore = false;
         _session.mediaVolume = run.mediaVolume;
         _session.played = false;
         _index = 0;
@@ -472,7 +495,34 @@ class _CalibrationPageState extends State<CalibrationPage>
       _played = false;
     });
     try {
+      if (_requiresRestore) {
+        final metadata = await CalibrationMetadata.detect();
+        final equipment = _run!.equipment;
+        if (!mounted || !_startingPlay || !_foreground) return;
+        if (equipment['Phone model'] != metadata['Phone model'] ||
+            equipment['Audio pack identifier'] !=
+                metadata['Audio pack identifier']) {
+          setState(
+            () => _audioError = 'This calibration uses a different phone or tone pack. Use the original setup or start a new run.',
+          );
+          return;
+        }
+        final restored = await showDialog<bool>(
+          context: context,
+          builder: (_) => CalibrationRestoreDialog(run: _run!),
+        );
+        if (!mounted || restored != true || !_startingPlay || !_foreground) {
+          return;
+        }
+        _requiresRestore = false;
+      }
       await _session.play(_index);
+    } catch (_) {
+      if (mounted) {
+        setState(
+          () => _audioError = 'Could not check the recorded setup. Try again.',
+        );
+      }
     } finally {
       if (mounted) {
         setState(() {
@@ -484,6 +534,7 @@ class _CalibrationPageState extends State<CalibrationPage>
   }
 
   Future<void> _next() async {
+    if (_busy || !_played || _session.error != null) return;
     FocusScope.of(context).unfocus();
     final value = double.tryParse(_value.text.trim());
     if (value == null || !value.isFinite) {
@@ -496,20 +547,25 @@ class _CalibrationPageState extends State<CalibrationPage>
     setState(() => _busy = true);
     await _stop();
     try {
-      await _validSetup();
+      if (!_played || _session.error != null) return;
+      await _session.validateSetup();
+      if (!mounted || !_foreground || !_played) return;
       final updated = CalibrationRun.fromJson(_run!.toJson())
         ..record(_index, value);
       await CalibrationStorage.save(updated);
       if (!mounted) return;
       setState(() {
         _run = updated;
+        if (updated.nextIndex == updated.totalCount) _saved = updated;
         _index = updated.nextIndex;
         _value.clear();
         _readingError = null;
         _played = false;
         _error = null;
       });
-      if (_index < updated.totalCount && _index % 90 != 0) await _play();
+      if (_index < updated.totalCount && _index % updated.layout.perEar != 0) {
+        await _play();
+      }
     } catch (e) {
       if (mounted) {
         setState(
@@ -535,17 +591,68 @@ class _CalibrationPageState extends State<CalibrationPage>
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
-      builder: (_) =>
-          CalibrationReadingsSheet(run: _run!, currentIndex: _index),
+      builder: (_) => CalibrationReadingsSheet(
+        run: _run!,
+        currentIndex: _index,
+        references: _references,
+      ),
     );
-    if (selected != null && mounted && !_run!.includesMasking) {
+    if (selected != null && mounted) {
       setState(() {
         _index = selected;
         _readingError = null;
         _value.text = '${_run!.readings[selected]}';
-        _played = true;
+        _played = false;
+        _audioError = null;
         _error = null;
       });
+    }
+  }
+
+  Future<void> _import() async {
+    if (_busy || _loadFailed) return;
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      await _stop();
+      final run = await CalibrationImport.pick();
+      if (run == null || !mounted) return;
+      final name = await showDialog<String>(
+        context: context,
+        builder: (_) => CalibrationImportDialog(
+          run: run,
+          replacing: _run != null || _saved != null,
+        ),
+      );
+      if (name == null || !mounted) return;
+      final imported = run.withName(name);
+      await CalibrationStorage.replace(imported);
+      if (!mounted) return;
+      setState(() {
+        _run = _saved = imported;
+        _requiresRestore = true;
+        _index = imported.nextIndex;
+        _value.clear();
+        _played = false;
+        _session.error = _audioError = _readingError = null;
+        _session.mediaVolume = imported.mediaVolume;
+        _session.headphones = imported.equipment['Headphones and connection'];
+      });
+      _scrollToTop();
+    } catch (error) {
+      if (mounted) {
+        setState(
+          () => _error = errorMessage(
+            error,
+            fallback:
+                'Could not import this workbook. Check the file and retry.',
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
     }
   }
 
@@ -584,10 +691,11 @@ class _CalibrationPageState extends State<CalibrationPage>
       context: context,
       builder: (dialogContext) => ClinicalDialog(
         centered: true,
-        icon: startNew ? Icons.add_circle_outline_rounded : Icons.exit_to_app_rounded,
+        icon: startNew
+            ? Icons.add_circle_outline_rounded
+            : Icons.exit_to_app_rounded,
         title: startNew ? 'Start a new run?' : 'Leave this run?',
-        subtitle:
-            'Save this run to calibration history, or discard the current draft. Previously saved history is kept.',
+        subtitle: 'Only one calibration is saved. Save & exit keeps the readings recorded so far. Discard drops draft changes and keeps the last saved calibration.',
         stackActions: true,
         actions: [
           ClinicalDialogButton.primary(
@@ -612,8 +720,12 @@ class _CalibrationPageState extends State<CalibrationPage>
     if (choice == null || !mounted) return;
     setState(() => _busy = true);
     try {
-      if (choice == 'save') await CalibrationHistoryStorage.save(_run!);
-      await CalibrationStorage.clearDraft();
+      if (choice == 'save') {
+        await CalibrationStorage.replace(_run!);
+        _saved = _run;
+      } else {
+        await CalibrationStorage.clearDraft();
+      }
     } catch (_) {
       if (mounted) {
         setState(() {
@@ -634,7 +746,10 @@ class _CalibrationPageState extends State<CalibrationPage>
       });
       return;
     }
-    final suggestedName = await CalibrationHistoryStorage.nextName();
+    final previousNumber =
+        int.tryParse((_saved?.name ?? '').replaceFirst('Calibration ', '')) ??
+        0;
+    final suggestedName = 'Calibration ${previousNumber + 1}';
     if (!mounted) return;
     setState(() {
       _run = null;
@@ -647,7 +762,6 @@ class _CalibrationPageState extends State<CalibrationPage>
       _session.mediaVolume = null;
       _session.audioPackError = null;
       _setupVolume = null;
-      _toneChecked = false;
       _index = 0;
       _played = false;
       _value.clear();
@@ -661,6 +775,7 @@ class _CalibrationPageState extends State<CalibrationPage>
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     _foreground = state == AppLifecycleState.resumed;
+    if (!_foreground) _startingPlay = false;
     _session.setForeground(_foreground);
     if (_foreground) unawaited(_pollHeadphones());
   }
@@ -704,7 +819,7 @@ class _CalibrationPageState extends State<CalibrationPage>
             labelText: key,
             placeholderTitle: _headphones.isEmpty
                 ? 'No headphones connected'
-                : 'Select headphones',
+                : 'Headphones',
             showLeadingIcon: false,
             sheetTitle: key,
             itemsHeader: 'CONNECTED OUTPUTS',
@@ -718,7 +833,7 @@ class _CalibrationPageState extends State<CalibrationPage>
                 _selectedHeadphones = device;
                 _headphoneError = null;
                 entry.value.text = device ?? '';
-                _toneChecked = false;
+                _played = false;
               });
               if (device != null) {
                 try {
@@ -754,7 +869,6 @@ class _CalibrationPageState extends State<CalibrationPage>
       controller: entry.value,
       decoration: InputDecoration(
         labelText: isManual ? 'Measuring equipment (optional)' : key,
-        hintText: isManual ? 'Enter the lab instrument name or model' : null,
         fillColor: isManual
             ? scheme.surfaceContainerLow
             : scheme.surfaceContainer,
@@ -770,6 +884,13 @@ class _CalibrationPageState extends State<CalibrationPage>
   ) {
     if (_setupStep == 0) {
       return [
+        if (_saved != null) ...[
+          Text(
+            'Saving a new calibration will replace the one saved on this device.',
+            style: theme.textTheme.bodyMedium,
+          ),
+          const SizedBox(height: 12),
+        ],
         const SetupProgress(
           step: 1,
           totalSteps: 2,
@@ -790,10 +911,7 @@ class _CalibrationPageState extends State<CalibrationPage>
               );
             }
           },
-          decoration: InputDecoration(
-            labelText: 'Name',
-            errorText: _nameError,
-          ),
+          decoration: InputDecoration(labelText: 'Name', errorText: _nameError),
         ),
         const SizedBox(height: 18),
         SectionHeader(
@@ -901,7 +1019,7 @@ class _CalibrationPageState extends State<CalibrationPage>
                 titleBuilder: (f) => '$f Hz',
                 enableSearch: false,
                 labelText: 'Check frequency',
-                placeholderTitle: 'Select frequency',
+                placeholderTitle: 'Check frequency',
                 showLeadingIcon: false,
                 sheetTitle: 'Check Frequency',
                 itemsHeader: 'CALIBRATION FREQUENCIES',
@@ -910,12 +1028,10 @@ class _CalibrationPageState extends State<CalibrationPage>
                   if (f == null) return;
                   setState(() {
                     _checkFrequency = f;
-                    _toneChecked = false;
+                    _played = false;
                   });
                 },
               ),
-              const SizedBox(height: 12),
-              const Text('Both ears play together during the output check.'),
               const SizedBox(height: 12),
               Center(
                 child: TonePlaybackEmblem(
@@ -930,14 +1046,14 @@ class _CalibrationPageState extends State<CalibrationPage>
               AnimatedSwitcher(
                 duration: const Duration(milliseconds: 220),
                 child: Text(
-                  (_playing || _startingPlay)
+                  _startingPlay
+                      ? 'Preparing tone...'
+                      : _playing
                       ? 'Playing tone check...'
-                      : (_toneChecked)
-                      ? 'Tone check completed. You can start calibrating.'
-                      : 'Play the tone output check at 100% to verify equipment range.',
-                  key: ValueKey(
-                    '${_playing || _startingPlay}:$_previewMasking:$_toneChecked',
-                  ),
+                      : _toneChecked
+                      ? 'Ready to calibrate.'
+                      : 'Both ears',
+                  key: ValueKey('$_startingPlay:$_playing:$_toneChecked'),
                   textAlign: TextAlign.center,
                   style: theme.textTheme.bodySmall?.copyWith(
                     color: (_playing || _startingPlay)
@@ -949,8 +1065,7 @@ class _CalibrationPageState extends State<CalibrationPage>
               ),
               const SizedBox(height: 14),
               TonePlaybackButton(
-                playing:
-                    (_playing || _startingPlay) && _previewMasking == false,
+                playing: _playing || _startingPlay,
                 enabled: !_busy && !_playing,
                 playLabel: _toneChecked
                     ? 'Tone checked · Play again'
@@ -989,7 +1104,7 @@ class _CalibrationPageState extends State<CalibrationPage>
                         Expanded(
                           child: Text(
                             _setupVolume == null
-                                ? 'Connect and select headphones to initialize phone volume to 50%.'
+                                ? 'Phone media volume unavailable'
                                 : 'Phone media volume: ${(_setupVolume! * 100).round()}%',
                             style: theme.textTheme.labelMedium?.copyWith(
                               fontWeight: FontWeight.w700,
@@ -1019,7 +1134,7 @@ class _CalibrationPageState extends State<CalibrationPage>
                                 ? null
                                 : (value) => setState(() {
                                     _setupVolume = value;
-                                    _toneChecked = false;
+                                    _played = false;
                                   }),
                             onChangeEnd:
                                 _busy || _playing || _selectedHeadphones == null
@@ -1054,15 +1169,6 @@ class _CalibrationPageState extends State<CalibrationPage>
                 ),
               ),
               const SizedBox(height: 14),
-              if (_playing && _previewMasking == null) ...[
-                const SizedBox(height: 10),
-                OutlinedButton.icon(
-                  onPressed: _stop,
-                  icon: const Icon(Icons.stop_rounded),
-                  label: const Text('Stop audio'),
-                ),
-              ],
-              const SizedBox(height: 14),
               if (_audioError != null) ...[
                 const SizedBox(height: 12),
                 CalibrationErrorBanner(
@@ -1076,7 +1182,7 @@ class _CalibrationPageState extends State<CalibrationPage>
       ),
       const SizedBox(height: 18),
       GradientActionButton(
-        enabled: !_busy && !_playing && !_startingPlay && _toneChecked,
+        enabled: _canStartCalibration,
         label: 'Start calibrating',
         icon: Icons.play_arrow_rounded,
         onPressed: _start,
@@ -1091,34 +1197,28 @@ class _CalibrationPageState extends State<CalibrationPage>
     ClinicalPalette clinical,
     bool complete,
   ) {
-    final isMasking = CalibrationRun.isMasking(_index);
-    final phaseAccent = isMasking ? clinical.fsMode : clinical.standardMode;
-    final phaseContainer = isMasking
-        ? clinical.fsModeContainer
-        : clinical.standardModeContainer;
-    final onPhaseContainer = isMasking
-        ? clinical.onFsModeContainer
-        : clinical.onStandardModeContainer;
+    final layout = _run!.layout;
+    final phaseAccent = clinical.standardMode;
+    final phaseContainer = clinical.standardModeContainer;
+    final onPhaseContainer = clinical.onStandardModeContainer;
     final isEditingExisting = !complete && _run!.readings.containsKey(_index);
-    final showSwitchHint =
-        !complete && _index > 0 && _index % 90 == 0 && !_played;
-    final phaseStep = (_index % 180) + 1;
-    final testBadgeLabel = _run!.includesMasking
-        ? (isMasking ? 'Test 2 of 2 · Masking' : 'Test 1 of 2 · Pure tone')
-        : 'Pure tone';
+    const testBadgeLabel = 'Pure tone';
 
     return [
+      if (_run!.name.isNotEmpty) ...[
+        Text(
+          _run!.name,
+          style: theme.textTheme.titleMedium?.copyWith(
+            fontWeight: FontWeight.bold,
+          ),
+        ),
+        const SizedBox(height: 8),
+      ],
       CalibrationProgressCard(run: _run!, currentIndex: _index),
       const SizedBox(height: 14),
       if (!complete) ...[
         AccentCard(
-          accentGradient: isMasking
-              ? LinearGradient(
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
-                  colors: [clinical.fsMode, clinical.standardMode],
-                )
-              : clinical.brandGradient,
+          accentGradient: clinical.brandGradient,
           padding: const EdgeInsets.all(18),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1128,9 +1228,7 @@ class _CalibrationPageState extends State<CalibrationPage>
                   Flexible(
                     child: StatusTag(
                       label: testBadgeLabel,
-                      icon: isMasking
-                          ? Icons.blur_on_rounded
-                          : Icons.graphic_eq_rounded,
+                      icon: Icons.graphic_eq_rounded,
                       bg: phaseContainer,
                       fg: onPhaseContainer,
                     ),
@@ -1145,9 +1243,7 @@ class _CalibrationPageState extends State<CalibrationPage>
                     )
                   else
                     Text(
-                      _run!.includesMasking
-                          ? 'Point $phaseStep / 180'
-                          : 'Step ${_index + 1} / ${_run!.totalCount}',
+                      'Step ${_index + 1} / ${_run!.totalCount}',
                       style: theme.textTheme.labelMedium?.copyWith(
                         color: scheme.onSurfaceVariant,
                         fontWeight: FontWeight.w700,
@@ -1157,7 +1253,7 @@ class _CalibrationPageState extends State<CalibrationPage>
               ),
               const SizedBox(height: 12),
               Text(
-                '${CalibrationRun.ear(_index)} earphone · ${CalibrationRun.frequency(_index)} Hz',
+                '${layout.ear(_index)} earphone · ${layout.frequency(_index)} Hz',
                 style: theme.textTheme.headlineSmall?.copyWith(
                   fontWeight: FontWeight.w800,
                   letterSpacing: -0.3,
@@ -1169,23 +1265,6 @@ class _CalibrationPageState extends State<CalibrationPage>
                 stepIndex: _index,
                 accentColor: phaseAccent,
               ),
-              if (showSwitchHint) ...[
-                const SizedBox(height: 12),
-                CalibrationTransitionCallout(
-                  title: _index == 180
-                      ? 'Next: Test 2 · Masking Noise'
-                      : 'Switch to Right Earphone',
-                  message: _index == 180
-                      ? 'Tone measurements complete. Fit the left earphone to the simulator, then press Play.'
-                      : 'Left ear complete. Fit the right earphone to the simulator, then press Play.',
-                  icon: _index == 180
-                      ? Icons.blur_on_rounded
-                      : Icons.swap_horiz_rounded,
-                  accentColor: phaseAccent,
-                  containerColor: phaseContainer,
-                  onContainerColor: onPhaseContainer,
-                ),
-              ],
               const SizedBox(height: 12),
               Center(
                 child: TonePlaybackEmblem(
@@ -1201,15 +1280,13 @@ class _CalibrationPageState extends State<CalibrationPage>
                 duration: const Duration(milliseconds: 220),
                 child: Text(
                   (_playing || _startingPlay)
-                      ? (isMasking
-                            ? 'Playing masking stimulus...'
-                            : 'Playing Tone...')
+                      ? 'Playing Tone...'
                       : _played
-                      ? 'Stimulus finished. Enter measured dB SPL below.'
-                      : 'Tap Play to present this stimulus.',
-                  key: ValueKey(
-                    '${_playing || _startingPlay}:$isMasking:$_played',
-                  ),
+                      ? 'Ready to record.'
+                      : _busy
+                      ? 'Preparing...'
+                      : 'Ready',
+                  key: ValueKey('${_playing || _startingPlay}:$_played'),
                   textAlign: TextAlign.center,
                   style: theme.textTheme.bodySmall?.copyWith(
                     color: (_playing || _startingPlay) || _played
@@ -1243,6 +1320,7 @@ class _CalibrationPageState extends State<CalibrationPage>
               const SizedBox(height: 14),
               TextField(
                 key: _readingFieldKey,
+                enabled: _played && !_busy && _session.error == null,
                 controller: _value,
                 onChanged: (_) {
                   if (_readingError != null) {
@@ -1259,17 +1337,39 @@ class _CalibrationPageState extends State<CalibrationPage>
                 },
                 decoration: InputDecoration(
                   labelText: 'Measured sound level',
-                  hintText: 'e.g. 74.5',
                   suffixText: 'dB SPL',
                   errorText: _readingError,
                   errorMaxLines: 3,
                   prefixIcon: Icon(Icons.speed_rounded, color: phaseAccent),
                 ),
               ),
+              if (_references case final references?)
+                ValueListenableBuilder<TextEditingValue>(
+                  valueListenable: _value,
+                  builder: (_, input, _) {
+                    final level = references.fromSpl(
+                      double.tryParse(input.text.trim()) ?? double.nan,
+                      layout.frequency(_index),
+                      layout.ear(_index),
+                    );
+                    if (level == null) return const SizedBox.shrink();
+                    return Padding(
+                      padding: const EdgeInsets.only(top: 8),
+                      child: Text(
+                        'Preliminary estimate · ${level.toStringAsFixed(2)} dB HL',
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: scheme.primary,
+                        ),
+                      ),
+                    );
+                  },
+                )
+              else
+                const Text('Reference values unavailable. Check Formulas.'),
               const SizedBox(height: 14),
               GradientActionButton(
-                enabled: !_busy && _played && !_run!.includesMasking,
-                label: 'Save and next',
+                enabled: !_busy && _played && _session.error == null,
+                label: isEditingExisting ? 'Save correction' : 'Save and next',
                 icon: Icons.arrow_forward_rounded,
                 onPressed: _next,
               ),
@@ -1293,24 +1393,11 @@ class _CalibrationPageState extends State<CalibrationPage>
                   ),
                   const SizedBox(width: 14),
                   Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'All ${_run!.totalCount} Readings Recorded',
-                          style: theme.textTheme.titleMedium?.copyWith(
-                            fontWeight: FontWeight.w800,
-                          ),
-                        ),
-                        const SizedBox(height: 3),
-                        Text(
-                          'Review or export your measurements.',
-                          style: theme.textTheme.bodySmall?.copyWith(
-                            color: scheme.onSurfaceVariant,
-                            height: 1.35,
-                          ),
-                        ),
-                      ],
+                    child: Text(
+                      'All ${_run!.totalCount} Readings Recorded',
+                      style: theme.textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.w800,
+                      ),
                     ),
                   ),
                 ],
@@ -1415,7 +1502,12 @@ class _CalibrationPageState extends State<CalibrationPage>
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    if (_run == null)
+                    if (_loadFailed)
+                      OutlinedButton(
+                        onPressed: _load,
+                        child: const Text('Retry loading'),
+                      )
+                    else if (_run == null)
                       ..._buildSetupBody(context, theme, scheme, clinical)
                     else
                       ..._buildRunBody(
@@ -1425,6 +1517,17 @@ class _CalibrationPageState extends State<CalibrationPage>
                         clinical,
                         complete,
                       ),
+                    if (!_loadFailed && (_run != null || _setupStep == 0)) ...[
+                      const SizedBox(height: 10),
+                      SizedBox(
+                        width: double.infinity,
+                        child: OutlinedButton.icon(
+                          onPressed: _busy ? null : _import,
+                          icon: const Icon(Icons.upload_file_rounded),
+                          label: const Text('Import Excel'),
+                        ),
+                      ),
+                    ],
                     if (_error != null)
                       Padding(
                         padding: const EdgeInsets.only(top: 12),
