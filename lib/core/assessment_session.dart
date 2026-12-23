@@ -32,9 +32,12 @@ class AssessmentSession {
       );
 
   static Future<ParticipantOutput?> resolveOutput() async {
-    if (simulation || !hasSetup) return null;
+    if (simulation) return null;
+    if (!hasSetup) throw StateError('Headphone setup is incomplete');
     final device = matchOutput(await DeviceAudio.participantOutputs());
-    if (device == null) throw StateError('Selected output unavailable');
+    if (device == null || device.id != outputId || !device.canRoute) {
+      throw StateError('Selected output unavailable');
+    }
     return device;
   }
 

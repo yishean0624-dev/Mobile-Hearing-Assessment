@@ -60,8 +60,7 @@ class _HeadphoneSetupPageState extends State<HeadphoneSetupPage>
   List<ParticipantOutput> _devices = [];
   ParticipantOutput? _selected;
   bool _stopped = false;
-  bool get _canContinue =>
-      _connected && (_selected != null || _devices.isEmpty);
+  bool get _canContinue => _connected && _selected != null;
   static const _missing =
       'The selected headphones disconnected. Reconnect them or go back to choose another pair.';
 
@@ -73,8 +72,10 @@ class _HeadphoneSetupPageState extends State<HeadphoneSetupPage>
       _selected?.identity,
       _selected?.id,
     );
-    if (output == null) throw const UserMessage(_missing);
-    if (!output.canRoute && devices.length > 1) {
+    if (output == null || output.id != _selected?.id) {
+      throw const UserMessage(_missing);
+    }
+    if (!output.canRoute || output.id == null) {
       throw const UserMessage(
         'This Android version cannot select the audio output. Use a device that supports headphone selection.',
       );
@@ -136,7 +137,7 @@ class _HeadphoneSetupPageState extends State<HeadphoneSetupPage>
     _polling = true;
     final revision = _volumeRevision;
     try {
-      final connected = await DeviceAudio.connected();
+      final connected = await DeviceAudio.connected(participant: true);
       final devices = await DeviceAudio.participantOutputs();
       final volume = await DeviceAudio.volume();
       final steps = await DeviceAudio.volumeSteps();
@@ -150,14 +151,17 @@ class _HeadphoneSetupPageState extends State<HeadphoneSetupPage>
               previous?.identity,
               previous?.id,
             );
-      final selected =
-          matched ??
-          (!_volumeStep && devices.length == 1 ? devices.single : null);
-      final available =
-          connected &&
-          (!_volumeStep ||
-              selected != null ||
-              (previous == null && !widget.volumeOnly && devices.isEmpty));
+      final adapterChanged =
+          matched != null &&
+          matched.genericUsb &&
+          previous != null &&
+          previous.id != matched.id;
+      final autoSelect =
+          !_volumeStep && devices.length == 1 && !devices.single.genericUsb;
+      final selected = autoSelect
+          ? devices.single
+          : (adapterChanged ? null : matched);
+      final available = connected && (!_volumeStep || selected != null);
       if ((!available || previous?.id != selected?.id) &&
           (_playing || _busy || _played)) {
         _stopAudio();
@@ -211,10 +215,10 @@ class _HeadphoneSetupPageState extends State<HeadphoneSetupPage>
           'Sample audio is missing. Update the app and try again.',
         );
       }
-      if (!await DeviceAudio.connected()) {
+      if (!await DeviceAudio.connected(participant: true)) {
         throw const UserMessage('Connect your headphones.');
       }
-      if (_selected != null || widget.volumeOnly) await _resolveOutput();
+      await _resolveOutput();
       if (!mounted || !_foreground || request != _sampleRequest) return;
       final played = await _player.run((isCurrent) async {
         if (isCurrent()) {
@@ -422,7 +426,7 @@ class _HeadphoneSetupPageState extends State<HeadphoneSetupPage>
                           children: [
                             StatusTag(
                               label: _connected
-                                  ? (_devices.length > 1 && _selected == null
+                                  ? (_devices.isNotEmpty && _selected == null
                                         ? 'SELECT ONE PAIR'
                                         : 'CONNECTED')
                                   : 'WAITING FOR HEADPHONES',
@@ -471,7 +475,7 @@ class _HeadphoneSetupPageState extends State<HeadphoneSetupPage>
 
                             Text(
                               _connected
-                                  ? (_devices.length > 1
+                                  ? (_devices.length > 1 || _selected == null
                                         ? 'Choose headphones'
                                         : 'Headphones connected')
                                   : 'Connect your headphones',
@@ -502,6 +506,11 @@ class _HeadphoneSetupPageState extends State<HeadphoneSetupPage>
                                         device.displayIn(_devices),
                                         style: theme.textTheme.titleSmall,
                                       ),
+                                      subtitle: device.genericUsb
+                                          ? const Text(
+                                              'Select only if earphones are plugged into this USB device.',
+                                            )
+                                          : null,
                                       onTap: () => setState(() {
                                         _selected = device;
                                         _error = null;
@@ -777,7 +786,9 @@ class _HeadphoneSetupPageState extends State<HeadphoneSetupPage>
                           try {
                             final request = ++_sampleRequest;
                             await _player.stop();
-                            if (!await DeviceAudio.connected()) {
+                            if (!await DeviceAudio.connected(
+                              participant: true,
+                            )) {
                               throw const UserMessage(_missing);
                             }
                             final output = await _resolveOutput();

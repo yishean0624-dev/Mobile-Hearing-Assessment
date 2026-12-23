@@ -82,6 +82,7 @@ class MainActivity : FlutterActivity() {
                             val kind = when (it.type) {
                                 AudioDeviceInfo.TYPE_WIRED_HEADPHONES, AudioDeviceInfo.TYPE_WIRED_HEADSET -> "Wired"
                                 AudioDeviceInfo.TYPE_USB_HEADSET -> "USB"
+                                AudioDeviceInfo.TYPE_USB_DEVICE -> if (call.arguments == "participant") "USB audio" else null
                                 AudioDeviceInfo.TYPE_BLUETOOTH_A2DP -> "Bluetooth"
                                 else -> if (android.os.Build.VERSION.SDK_INT >= 31 && it.type == AudioDeviceInfo.TYPE_BLE_HEADSET) "Bluetooth LE" else null
                             }
@@ -91,6 +92,7 @@ class MainActivity : FlutterActivity() {
                             it.type == AudioDeviceInfo.TYPE_WIRED_HEADPHONES ||
                             it.type == AudioDeviceInfo.TYPE_WIRED_HEADSET ||
                             it.type == AudioDeviceInfo.TYPE_USB_HEADSET ||
+                            (call.arguments == "participant" && it.type == AudioDeviceInfo.TYPE_USB_DEVICE) ||
                             it.type == AudioDeviceInfo.TYPE_BLUETOOTH_A2DP ||
                             (android.os.Build.VERSION.SDK_INT >= 31 &&
                                 it.type == AudioDeviceInfo.TYPE_BLE_HEADSET)

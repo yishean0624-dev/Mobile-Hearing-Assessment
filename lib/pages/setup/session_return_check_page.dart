@@ -84,7 +84,9 @@ class _SessionReturnCheckPageState extends State<SessionReturnCheckPage>
           _choice?.identity,
           _choice?.id,
         ) ??
-        (devices.length == 1 ? devices.single : null);
+        (devices.length == 1 && !devices.single.genericUsb
+            ? devices.single
+            : null);
     _selectedHeadphones = _choice?.displayIn(devices);
   }
 
@@ -192,7 +194,7 @@ class _SessionReturnCheckPageState extends State<SessionReturnCheckPage>
         _choice?.identity,
         _choice?.id,
       );
-      if (choice == null) {
+      if (choice == null || choice.id != _choice?.id || !choice.canRoute) {
         setState(() {
           _ready = false;
           _needsSelection = true;
@@ -591,6 +593,8 @@ class _SessionReturnCheckPageState extends State<SessionReturnCheckPage>
                           loading: _busy,
                           label: _busy
                               ? 'Checking...'
+                              : _choice?.genericUsb == true
+                              ? 'Confirm earphones are plugged into USB'
                               : widget.checkNoise
                               ? 'Use selected headphones'
                               : 'Confirm & continue',

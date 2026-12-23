@@ -64,8 +64,11 @@ class ParticipantAudio implements AssessmentAudio, CancellablePreparation {
     bool current() => generation == _generation && (isCurrent?.call() ?? true);
     final output = await resolve();
     if (!current()) return;
-    if (output == null || !output.canRoute) {
-      // Simulation or a single output on an older Android build.
+    if (output != null && (!output.canRoute || output.id == null)) {
+      throw _routeError;
+    }
+    if (output == null) {
+      // Only simulation uses the default player.
       if (_legacy == null) {
         final legacy = _legacy = AudioPlayersAssessmentAudio();
         await legacy.initialize();
@@ -95,6 +98,7 @@ class ParticipantAudio implements AssessmentAudio, CancellablePreparation {
       });
       if (started != true && current()) throw _routeError;
     } on PlatformException {
+      _requests.remove(request);
       throw _routeError;
     } finally {
       _starting = false;

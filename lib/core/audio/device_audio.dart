@@ -13,14 +13,27 @@ class DeviceAudio {
   }
 
   static Future<List<ParticipantOutput>> participantOutputs() async {
-    final devices = await _channel.invokeListMethod<dynamic>('outputs') ?? [];
-    return devices.whereType<Map>().map(ParticipantOutput.fromMap).toList();
+    final devices =
+        await _channel.invokeListMethod<dynamic>('outputs', 'participant') ??
+        [];
+    final outputs = devices
+        .whereType<Map>()
+        .map(ParticipantOutput.fromMap)
+        .toList();
+    return [
+      ...outputs.where((output) => !output.bluetooth),
+      ...outputs.where((output) => output.bluetooth),
+    ];
   }
 
   static Future<String> phoneModel() async =>
       await _channel.invokeMethod<String>('phoneModel') ?? 'Not detected';
-  static Future<bool> connected() async =>
-      await _channel.invokeMethod<bool>('connected') ?? false;
+  static Future<bool> connected({bool participant = false}) async =>
+      await _channel.invokeMethod<bool>(
+        'connected',
+        participant ? 'participant' : null,
+      ) ??
+      false;
   static Future<double> volume() async =>
       (await _channel.invokeMethod<num>('volume'))?.toDouble() ?? 0;
 
@@ -74,6 +87,9 @@ class ParticipantOutput {
   final String label, identity;
   final int? id;
   final bool canRoute;
+  bool get genericUsb => label.endsWith(' · USB audio');
+  bool get bluetooth =>
+      label.endsWith(' · Bluetooth') || label.endsWith(' · Bluetooth LE');
 
   factory ParticipantOutput.fromMap(Map device) {
     final label = "${device['name']} · ${device['kind']}";

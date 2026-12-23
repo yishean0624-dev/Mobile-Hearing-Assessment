@@ -1,5 +1,7 @@
 import 'dart:async';
 import 'dart:math';
+
+import 'package:mobile_hearing_app/widgets/assessments/channel_check.dart';
 import 'package:mobile_hearing_app/logic/assessment_shared/assessment_score.dart';
 
 import 'package:mobile_hearing_app/core/errors/user_message.dart';
@@ -73,6 +75,19 @@ class _UnifiedAudiometryScreenState extends State<UnifiedAudiometryScreen>
   Timer? _playbackTimer;
   Timer? _connectionTimer;
   bool _headphonesConnected = true;
+  bool _checkingChannels = false;
+  bool _checkingRight = false;
+  bool _sampleStarted = false;
+  bool _channelsVerified = false;
+  ParticipantOutput? _observedOutput;
+  bool get _participant => AssessmentSession.ready && !widget.simulation;
+
+  void _invalidateChannels() {
+    _sampleStarted = false;
+    _checkingRight = false;
+    _channelsVerified = false;
+  }
+
   Future<void>? _connectionCheck;
   bool _checkingAnswer = false;
   bool _resumeAnswer = false;
@@ -125,6 +140,7 @@ class _UnifiedAudiometryScreenState extends State<UnifiedAudiometryScreen>
       },
       onError: (Object error) {
         if (!mounted || _finished) return;
+        _invalidateChannels();
         _stop();
         setState(
           () => _audioError = errorMessage(
@@ -178,7 +194,7 @@ class _UnifiedAudiometryScreenState extends State<UnifiedAudiometryScreen>
   }
 
   bool get _shouldShowInterruptionDialog =>
-      (!isPracticeMode || _volumeChanged) &&
+      ((!isPracticeMode && !_checkingChannels) || _volumeChanged) &&
       (_audioError != null || !_headphonesConnected || _volumeChanged) &&
       !(widget.simulation && !_assetsReady);
 
@@ -295,7 +311,7 @@ class _UnifiedAudiometryScreenState extends State<UnifiedAudiometryScreen>
           _audioError = null;
         });
         _closeInterruptionDialog();
-        if (!isPracticeMode) _continueTrial();
+        if (!isPracticeMode && !_checkingChannels) _continueTrial();
       } else {
         setState(() {
           _restoringVolume = false;
@@ -340,6 +356,10 @@ class _UnifiedAudiometryScreenState extends State<UnifiedAudiometryScreen>
   }
 
   void _continueTrial() {
+    if (_participant && !_channelsVerified) {
+      _beginChannelCheck();
+      return;
+    }
     if (_resumeAnswer) {
       setState(() {
         _awaitingResponse = true;
@@ -377,11 +397,14 @@ class _UnifiedAudiometryScreenState extends State<UnifiedAudiometryScreen>
       return;
     }
     bool connected;
+    ParticipantOutput? output;
     try {
-      connected = await DeviceAudio.connected();
+      connected = await DeviceAudio.connected(participant: true);
       if (AssessmentSession.headphones != null) {
         final outputs = await DeviceAudio.participantOutputs();
-        connected = connected && AssessmentSession.matchOutput(outputs) != null;
+        output = AssessmentSession.matchOutput(outputs);
+        connected =
+            connected && output != null && output.canRoute && output.id != null;
       }
     } catch (_) {
       connected = false;
@@ -393,14 +416,31 @@ class _UnifiedAudiometryScreenState extends State<UnifiedAudiometryScreen>
       return;
     }
 
-    if (connected != _headphonesConnected) {
-      if (!connected) _interrupt();
+    // A reconnect can replace the Android ID between two polls.
+    final previous = _observedOutput;
+    final changedOutput =
+        connected &&
+        previous != null &&
+        (previous.id != output?.id ||
+            previous.identity != output?.identity ||
+            previous.label != output?.label);
+    if (connected && output != null) {
+      _observedOutput = output;
+      if (AssessmentSession.outputId != output.id) {
+        AssessmentSession.selectOutput(output);
+      }
+    }
+    if (connected != _headphonesConnected || changedOutput) {
+      if (!connected || changedOutput) {
+        _invalidateChannels();
+        _interrupt();
+      }
       setState(() {
         _headphonesConnected = connected;
         _audioError = connected
-            ? (isPracticeMode
+            ? (isPracticeMode || _checkingChannels
                   ? null
-                  : 'Your headphones are reconnected and ready.')
+                  : 'Headphones reconnected. Check both ears before continuing.')
             : 'Assessment paused. Reconnect your headphones to continue.';
       });
       _syncInterruptionDialog();
@@ -429,7 +469,10 @@ class _UnifiedAudiometryScreenState extends State<UnifiedAudiometryScreen>
               _currentVolume == null ||
               (actual - _currentVolume!).abs() > .001;
           if (volumeMoved) {
-            if (!_volumeChanged) _interrupt();
+            if (!_volumeChanged) {
+              if (_checkingChannels) _invalidateChannels();
+              _interrupt();
+            }
             setState(() {
               _volumeChanged = true;
               _currentVolume = actual;
@@ -451,6 +494,7 @@ class _UnifiedAudiometryScreenState extends State<UnifiedAudiometryScreen>
             _volumeChanged) {
           return;
         }
+        if (_checkingChannels) _invalidateChannels();
         _interrupt();
         setState(() {
           _volumeChanged = true;
@@ -552,6 +596,7 @@ class _UnifiedAudiometryScreenState extends State<UnifiedAudiometryScreen>
       if (mounted && request == _audioRequest) {
         setState(() {
           isPlaying = false;
+          _invalidateChannels();
           _audioError = errorMessage(
             error,
             fallback: 'Audio playback failed. Check the assessment audio and try again.',
@@ -621,8 +666,83 @@ class _UnifiedAudiometryScreenState extends State<UnifiedAudiometryScreen>
 
   void _stopSampleNoise() => _stop();
 
+  void _beginChannelCheck() {
+    _stop();
+    setState(() {
+      _invalidateChannels();
+      _checkingChannels = true;
+      _audioError = null;
+    });
+  }
+
+  void _playChannel() {
+    setState(() => _sampleStarted = false);
+    final right = _checkingRight;
+    _runAudio(
+      (current) async {
+        await _audioSession.audio.stop();
+        if (!current()) return;
+        await _audioSession.audio.playTone(
+          'tone_1000.wav',
+          0.4,
+          right ? 1.0 : -1.0,
+          isCurrent: current,
+        );
+      },
+      () {
+        isPlayingSample = true;
+        _sampleStarted = true;
+      },
+    );
+  }
+
+  Future<void> _confirmChannel() async {
+    if (!_sampleStarted || _busy || _checkingAnswer) return;
+    _checkingAnswer = true;
+    try {
+      final right = _checkingRight;
+      await _checkConnection();
+      if (!mounted ||
+          !_sampleStarted ||
+          _busy ||
+          _suspended ||
+          _volumeChanged ||
+          !_headphonesConnected ||
+          AssessmentSession.returnCheckRequired ||
+          right != _checkingRight ||
+          _audioError != null) {
+        return;
+      }
+      _stop();
+      setState(() {
+        _sampleStarted = false;
+        _checkingRight = true;
+        _channelsVerified = right;
+        _checkingChannels = !right;
+      });
+      if (!right) return;
+      if (isPracticeMode) {
+        _startRealTest();
+      } else {
+        _continueTrial();
+      }
+    } finally {
+      _checkingAnswer = false;
+    }
+  }
+
   void _startRealTest() {
-    if (!_assetsReady || _busy || _suspended || !_headphonesConnected) return;
+    if (!_assetsReady ||
+        _busy ||
+        _suspended ||
+        !_headphonesConnected ||
+        _volumeChanged) {
+      return;
+    }
+    if (_participant && !_channelsVerified) {
+      _beginChannelCheck();
+      return;
+    }
     _startedAt ??= DateTime.now().toUtc();
     _stop();
     setState(() {
@@ -670,6 +790,7 @@ class _UnifiedAudiometryScreenState extends State<UnifiedAudiometryScreen>
   }
 
   void _play() {
+    if (_participant && !_channelsVerified) return;
     if (_finished ||
         _busy ||
         !_assetsReady ||
@@ -1016,6 +1137,7 @@ class _UnifiedAudiometryScreenState extends State<UnifiedAudiometryScreen>
     if (_finished) return;
     if (state != AppLifecycleState.resumed && !_suspended) {
       _suspended = true;
+      if (_checkingChannels) _invalidateChannels();
       _interrupt();
       setState(
         () => _audioError = isPracticeMode
@@ -1108,7 +1230,22 @@ class _UnifiedAudiometryScreenState extends State<UnifiedAudiometryScreen>
         ),
       ),
       body: SafeArea(
-        child: isPracticeMode
+        child: _checkingChannels
+            ? ChannelCheck(
+                right: _checkingRight,
+                playing: isPlayingSample,
+                busy: _busy,
+                error: _audioError,
+                device: AssessmentSession.headphones ?? '',
+                genericUsb: _observedOutput?.genericUsb ?? false,
+                enabled: !_suspended && _headphonesConnected && !_volumeChanged,
+                started: _sampleStarted,
+                resume: !isPracticeMode,
+                onPlay: _playChannel,
+                onStop: _stop,
+                onConfirm: _confirmChannel,
+              )
+            : isPracticeMode
             ? Column(
                 children: [
                   if (widget.simulation)
@@ -1390,7 +1527,7 @@ class _AssessmentStatusCard extends StatelessWidget {
     final isReconnected =
         headphonesConnected &&
         !isVolumeAlert &&
-        message == 'Your headphones are reconnected and ready.';
+        message.startsWith('Headphones reconnected');
     final isLifecyclePause =
         headphonesConnected &&
         !isVolumeAlert &&
@@ -1430,7 +1567,7 @@ class _AssessmentStatusCard extends StatelessWidget {
         : isVolumeAlert
         ? 'VOLUME CHANGED'
         : isReconnected
-        ? 'READY TO RESUME'
+        ? 'CHECK BOTH EARS'
         : isLifecyclePause
         ? 'PAUSED'
         : 'AUDIO CHECK';
@@ -1634,6 +1771,8 @@ class _AssessmentStatusCard extends StatelessWidget {
                       loading: restoringVolume,
                       label: isVolumeAlert
                           ? 'Restore volume and resume'
+                          : isReconnected
+                          ? 'Check both ears'
                           : resumeAnswer
                           ? 'Continue to answer'
                           : 'Resume tone',
